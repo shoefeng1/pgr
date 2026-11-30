@@ -1,32 +1,36 @@
-"""Run PGR training jobs on Modal GPUs.
+"""Run PGR training jobs on Modal GPUs, one container per (env, method, seed).
 
-Each job runs the same command line as a local run (`synther/online/online_cond.py`) in
-its own container. All output goes to the Modal Volume `pgr-runs`:
+Each job runs the same command line as a local run (`synther/online/online_cond.py`).
+Output goes to the Modal Volume `pgr-runs`, in the layout that the analysis scripts read:
 
-    /runs/<tag>/<env>/<variant>/s<seed>/
-        metrics/progress.txt   per-epoch training metrics (EpochLogger)
-        diffusion/             conditioning scores saved at each diffusion retrain
-        stdout.log             full console output
+    data/<env>/<env>_s<tag>__<method>__s<seed>/progress.txt   scripts/plot_midpoint.py --data_root
+    results/<tag>/<env>/<method>__s<seed>/samples_t*.npz       scripts/diagnose_samples.py --results_root
+    logs/<tag>/<env>__<method>__s<seed>.log                    full console output
 
 One-time setup:
 
-    uv pip install --python .venv/bin/python modal
+    uv pip install --python .venv/bin/python -e . modal
     .venv/bin/modal setup
 
-Launch a sweep (one container per variant and seed, all in parallel):
+Check that the pipeline works (two short maze runs, about 15 minutes):
 
-    modal run modal_app.py --env finger-turn_hard-v0 \\
-        --variants unguided,curiosity,rnd,knn_novelty,q_disagreement --seeds 0,1,2 \\
-        --epochs 100 --fast --tag finger_relevance
+    modal run modal_app.py::sanity
 
-Add `--detach` after `modal run` to keep the jobs running after you close the terminal.
-Add `--save-models` to also keep a diffusion checkpoint at every retrain (large).
-Pass extra gin bindings with `--extra "redq_sac.cond_top_frac = 0.1; redq_sac.cfg_scale = 1.0"`.
-Choose the GPU with `PGR_MODAL_GPU=A10G modal run ...` (default L4).
+Launch a sweep. All runs start in parallel; add `--detach` to keep them going after you
+close the terminal:
 
-Download results:
+    modal run --detach modal_app.py --envs pointmaze-umaze,pointmaze-medium \\
+        --methods sac_utd10,synther,pgr_curiosity,pgr_rnd_xy,pgr_knn_xy --seeds 0,1,2 --tag relevance
 
-    modal volume get pgr-runs finger_relevance ./results_modal/
+Download and plot (safe to repeat while runs are going):
+
+    modal volume get pgr-runs / modal_out --force
+    python scripts/plot_midpoint.py --data_root modal_out/data --tag relevance --out figures/relevance
+    python scripts/diagnose_samples.py --results_root modal_out/results --tag relevance --out figures/relevance
+
+Options: `--epochs N` overrides the per-env default, `--extra "a = 1; b = 2"` adds gin bindings,
+`--save-models` keeps a diffusion checkpoint at every retrain (large), and
+`PGR_MODAL_GPU=A10G modal run ...` changes the GPU (default L4).
 """
 import os
 import pathlib
@@ -39,36 +43,47 @@ import modal
 
 REPO = pathlib.Path(__file__).resolve().parent
 REMOTE_REPO = "/root/pgr"
-RUNS = "/runs"
+VOL = "/vol"
 GPU = os.environ.get("PGR_MODAL_GPU", "L4")
 
-DMC = "config/online/sac_cond_synther_dmc.gin"
+# Base gin configs per env family. The maze configs already use a reduced diffusion schedule.
+BASE_CONFIGS = {
+    "maze": {"sac": "config/online/sac_pointmaze.gin", "gen": "config/online/sac_cond_synther_pointmaze.gin"},
+    "dmc": {"sac": "config/online/sac.gin", "gen": "config/online/sac_cond_synther_dmc.gin"},
+}
 FAST = "config/online/fast_experiment.gin"
 
-# variant name -> (gin config files, gin bindings)
-VARIANTS = {
-    # Baselines. "sac" uses 1 update per step; "sac_utd20" matches the guided UTD ratio.
-    "sac": (["config/online/sac.gin"], []),
-    "sac_utd20": (["config/online/sac.gin"], ["redq_sac.utd_ratio = 20"]),
-    # Synthetic replay without guidance (guidance scale w = 0).
-    "unguided": ([DMC], ["redq_sac.cfg_scale = 0.0"]),
-    # Guided synthetic replay, one variant per relevance function.
-    "curiosity": ([DMC], []),
-    "return": (["config/online/sac_cond_synther_dmc_return.gin"], []),
-    "td_error": (["config/online/sac_cond_synther_dmc_tderror.gin"], []),
-    "rnd": (["config/online/sac_cond_synther_dmc_rnd.gin"], []),
-    "knn_novelty": (["config/online/sac_cond_synther_dmc_knn.gin"], []),
-    "q_disagreement": (["config/online/sac_cond_synther_dmc_qdisagree.gin"], []),
+# method -> (base config kind, gin bindings). Names match scripts/plot_midpoint.py.
+# The generative maze config uses UTD 10 and the DMC config uses UTD 20; compare against
+# the SAC baseline with the same UTD ratio.
+_XY = ["RNDRelevance.obs_dims = (0, 1)", "KNNNoveltyRelevance.obs_dims = (0, 1)"]
+METHODS = {
+    "sac_utd1": ("sac", ["redq_sac.utd_ratio = 1"]),
+    "sac_utd10": ("sac", ["redq_sac.utd_ratio = 10"]),
+    "sac_utd20": ("sac", ["redq_sac.utd_ratio = 20"]),
+    "synther": ("gen", ["redq_sac.cfg_scale = 0.0"]),
+    "pgr_curiosity": ("gen", ["redq_sac.relevance_type = 'curiosity'"]),
+    "pgr_return": ("gen", ["redq_sac.relevance_type = 'return'"]),
+    "pgr_td_error": ("gen", ["redq_sac.relevance_type = 'td_error'"]),
+    "pgr_q_disagreement": ("gen", ["redq_sac.relevance_type = 'q_disagreement'"]),
+    "pgr_rnd": ("gen", ["redq_sac.relevance_type = 'rnd'"]),
+    "pgr_knn": ("gen", ["redq_sac.relevance_type = 'knn_novelty'"]),
+    # Maze only: score the (x, y) position and ignore velocity.
+    "pgr_rnd_xy": ("gen", ["redq_sac.relevance_type = 'rnd'"] + _XY),
+    "pgr_knn_xy": ("gen", ["redq_sac.relevance_type = 'knn_novelty'"] + _XY),
 }
 
+# Default run length. Longer mazes need more steps; DMC falls back to the REDQ table (or 300).
+MAZE_EPOCHS = {"umaze": 30, "medium": 50, "large": 80}
+
 app = modal.App("pgr")
-runs_volume = modal.Volume.from_name("pgr-runs", create_if_missing=True)
+volume = modal.Volume.from_name("pgr-runs", create_if_missing=True)
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .pip_install_from_requirements(str(REPO / "requirements.txt"))
     .env({
-        "MUJOCO_GL": "disable",
+        "MUJOCO_GL": "disable",  # no rendering needed: all tasks use state observations
         # Import `synther` and the vendored `redq` from source instead of installing them,
         # so a code change re-uploads files but does not rebuild the image.
         "PYTHONPATH": f"{REMOTE_REPO}:{REMOTE_REPO}/synther/REDQ",
@@ -79,38 +94,59 @@ image = (
         REMOTE_REPO,
         ignore=[
             ".git", ".venv", "**/__pycache__", "*.egg-info",
-            "results", "results_*", "plots", "papers", "synther/REDQ/data",
-            "*.pdf", "*.png", "*.tex",
+            "results", "results_*", "logs", "plots", "figures", "papers", "modal_out",
+            "synther/REDQ/data", "*.pdf", "*.png", "*.tex",
         ],
     )
 )
 
 
-def build_command(env, variant, seed, epochs=None, fast=False, extra=(), out_dir=".", repo=".",
+def _is_maze(env):
+    return env.startswith("pointmaze-")
+
+
+def default_epochs(env):
+    if _is_maze(env):
+        return MAZE_EPOCHS[env.split("-")[1]]
+    return None  # let redq_sac pick
+
+
+def run_paths(root, tag, env, method, seed):
+    """Paths used by scripts/plot_midpoint.py and scripts/diagnose_samples.py."""
+    return dict(
+        metrics=f"{root}/data/{env}/{env}_s{tag}__{method}__s{seed}",
+        results=f"{root}/results/{tag}/{env}/{method}__s{seed}",
+        log=f"{root}/logs/{tag}/{env}__{method}__s{seed}.log",
+    )
+
+
+def build_command(env, method, seed, paths, epochs=None, fast=False, extra=(), repo=".",
                   save_models=False):
     """Return the online_cond.py command line for one run."""
-    if variant not in VARIANTS:
-        raise ValueError(f"Unknown variant {variant!r}; choose from {sorted(VARIANTS)}")
-    config_files, bindings = VARIANTS[variant]
-    config_files = list(config_files) + ([FAST] if fast else [])
-    bindings = list(bindings) + [f"redq_sac.seed = {seed}",
-                                 f"REDQCondTrainer.save_final_model = {save_models}"]
+    if method not in METHODS:
+        raise ValueError(f"Unknown method {method!r}; choose from {sorted(METHODS)}")
+    if method.endswith("_xy") and not _is_maze(env):
+        raise ValueError(f"{method} scores obs dims (0, 1) as (x, y); it only makes sense for pointmaze-*")
+    kind, bindings = METHODS[method]
+    configs = [BASE_CONFIGS["maze" if _is_maze(env) else "dmc"][kind]] + ([FAST] if fast else [])
+    epochs = epochs if epochs is not None else default_epochs(env)
+    bindings = list(bindings) + [f"redq_sac.seed = {seed}", f"REDQCondTrainer.save_final_model = {save_models}"]
     if epochs is not None:
         bindings.append(f"redq_sac.epochs = {epochs}")
     bindings += list(extra)
     return [
         sys.executable, f"{repo}/synther/online/online_cond.py",
         "--env", env,
-        "--gin_config_files", *[f"{repo}/{f}" for f in config_files],
+        "--gin_config_files", *[f"{repo}/{c}" for c in configs],
         "--gin_params", *bindings,
-        "--output_dir", f"{out_dir}/metrics",
-        "--results_folder", f"{out_dir}/diffusion",
+        "--output_dir", paths["metrics"],
+        "--results_folder", paths["results"],
     ]
 
 
-def run_training(cmd, out_dir, cwd, on_tick=None, tick_seconds=600):
-    """Run `cmd`, tee its output to out_dir/stdout.log, and call on_tick periodically."""
-    os.makedirs(out_dir, exist_ok=True)
+def run_training(cmd, log_path, cwd, on_tick=None, tick_seconds=300):
+    """Run `cmd`, tee its output to log_path, and call on_tick periodically. Returns the exit code."""
+    os.makedirs(os.path.dirname(log_path), exist_ok=True)
     print("Running:", " ".join(cmd), flush=True)
     stop = threading.Event()
 
@@ -120,7 +156,7 @@ def run_training(cmd, out_dir, cwd, on_tick=None, tick_seconds=600):
 
     if on_tick is not None:
         threading.Thread(target=ticker, daemon=True).start()
-    with open(f"{out_dir}/stdout.log", "w") as log:
+    with open(log_path, "w") as log:
         proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for line in proc.stdout:
             log.write(line)
@@ -130,34 +166,47 @@ def run_training(cmd, out_dir, cwd, on_tick=None, tick_seconds=600):
     return proc.returncode
 
 
-@app.function(image=image, gpu=GPU, cpu=4, memory=16384, timeout=24 * 3600,
-              volumes={RUNS: runs_volume})
-def train(tag, env, variant, seed, epochs=None, fast=False, extra=(), save_models=False):
-    run_id = f"{tag}/{env}/{variant}/s{seed}"
-    out_dir = f"{RUNS}/{run_id}"
-    cmd = build_command(env, variant, seed, epochs, fast, extra, out_dir=out_dir, repo=REMOTE_REPO,
+@app.function(image=image, gpu=GPU, cpu=4, memory=16384, timeout=24 * 3600, volumes={VOL: volume})
+def train(tag, env, method, seed, epochs=None, fast=False, extra=(), save_models=False):
+    run_id = f"{tag}/{env}/{method}/s{seed}"
+    paths = run_paths(VOL, tag, env, method, seed)
+    cmd = build_command(env, method, seed, paths, epochs, fast, extra, repo=REMOTE_REPO,
                         save_models=save_models)
-    # Commit every 10 minutes so partial results are visible while the job runs.
-    code = run_training(cmd, out_dir, cwd=REMOTE_REPO, on_tick=runs_volume.commit)
-    runs_volume.commit()
+    start = time.time()
+    # Commit every 5 minutes so partial curves are visible while the job runs.
+    code = run_training(cmd, paths["log"], cwd=REMOTE_REPO, on_tick=volume.commit)
+    volume.commit()
+    minutes = (time.time() - start) / 60
     if code != 0:
-        raise RuntimeError(f"{run_id} exited with code {code}; see {out_dir}/stdout.log")
-    return run_id
+        raise RuntimeError(f"{run_id} exited with code {code} after {minutes:.1f} min; see {paths['log']}")
+    return f"{run_id} ({minutes:.1f} min)"
+
+
+def _launch(jobs):
+    for job in jobs:  # fail fast on a typo before any container starts
+        build_command(job[1], job[2], job[3], run_paths("", *job[:4]))
+    print(f"Launching {len(jobs)} runs on {GPU}; output in volume pgr-runs under tag {jobs[0][0]!r}.")
+    for job, result in zip(jobs, train.starmap(jobs, return_exceptions=True)):
+        status = f"FAILED: {result}" if isinstance(result, Exception) else f"ok {result}"
+        print(f"{job[1]:>22} {job[2]:>20} seed {job[3]}: {status}")
 
 
 @app.local_entrypoint()
-def main(env: str = "finger-turn_hard-v0", variants: str = "curiosity", seeds: str = "0",
+def main(envs: str = "pointmaze-umaze", methods: str = "pgr_curiosity", seeds: str = "0",
          epochs: int = -1, fast: bool = False, tag: str = "", extra: str = "",
          save_models: bool = False):
     tag = tag or time.strftime("%Y%m%d-%H%M%S")
     bindings = tuple(b.strip() for b in extra.split(";") if b.strip())
-    jobs = [
-        (tag, env, v.strip(), int(s), None if epochs < 0 else epochs, fast, bindings, save_models)
-        for v in variants.split(",") for s in seeds.split(",")
-    ]
-    for job in jobs:  # fail fast on a typo before any container starts
-        build_command(*job[1:4])
-    print(f"Launching {len(jobs)} runs under pgr-runs:/{tag}/")
-    for job, result in zip(jobs, train.starmap(jobs, return_exceptions=True)):
-        status = "FAILED: " + str(result) if isinstance(result, Exception) else "ok"
-        print(f"{job[2]:>16} seed {job[3]}: {status}")
+    _launch([
+        (tag, e.strip(), m.strip(), int(s), None if epochs < 0 else epochs, fast, bindings, save_models)
+        for e in envs.split(",") for m in methods.split(",") for s in seeds.split(",")
+    ])
+
+
+@app.local_entrypoint()
+def sanity():
+    """SAC for 3 epochs (the env works) and PGR with RND for 6 epochs (one diffusion retrain)."""
+    _launch([
+        ("sanity", "pointmaze-umaze", "sac_utd1", 99, 3, False, (), False),
+        ("sanity", "pointmaze-umaze", "pgr_rnd_xy", 99, 6, False, (), False),
+    ])

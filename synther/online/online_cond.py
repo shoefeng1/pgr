@@ -2,6 +2,7 @@ import warnings
 
 warnings.filterwarnings("ignore")
 
+import os
 import sys
 import time
 
@@ -56,6 +57,7 @@ def redq_sac(
         diffusion_start=0,
         disable_diffusion=True,
         print_buffer_stats=True,
+        dump_samples=False,
         skip_reward_norm=True,
         model_terminals=False,
         # conditional generation hyperparameters
@@ -220,6 +222,23 @@ def redq_sac(
             generator = CondDiffusionGenerator(env=env, ema_model=diffusion_trainer.ema.ema_model, cond_distri=cond_distri)
             observations, actions, rewards, next_observations, terminals = generator.sample(num_samples=num_samples,
                                                                                             cfg_scale=cfg_scale)
+
+            if dump_samples:
+                # Snapshot of synthetic vs. real data for offline diagnostics (scripts/diagnose_samples.py).
+                n_real = agent.replay_buffer.size
+                os.makedirs(args.results_folder, exist_ok=True)
+                dump_path = os.path.join(args.results_folder, f'samples_t{t + 1}.npz')
+                np.savez_compressed(
+                    dump_path,
+                    env_name=env_name, t=t + 1, cfg_scale=cfg_scale, cond_top_frac=cond_top_frac,
+                    syn_obs=observations, syn_act=actions, syn_rew=rewards, syn_next_obs=next_observations,
+                    real_obs=agent.replay_buffer.obs1_buf[:n_real], real_act=agent.replay_buffer.acts_buf[:n_real],
+                    real_rew=agent.replay_buffer.rews_buf[:n_real],
+                    real_next_obs=agent.replay_buffer.obs2_buf[:n_real],
+                    real_relevance=cond_distri.irews_buf[:n_real],
+                    top_frac_idx=cond_distri.top_frac_indices,
+                )
+                print(f'Saved diagnostic samples to {dump_path}')
 
             print(f'Adding {num_samples} samples to replay buffer.')
             for o, a, r, o2, term in zip(observations, actions, rewards, next_observations, terminals):

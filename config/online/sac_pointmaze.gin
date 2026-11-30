@@ -1,0 +1,10 @@
+# SAC baselines on PointMaze (real data only, no diffusion).
+# Run lengths / evaluation match sac_cond_synther_pointmaze.gin so curves are comparable.
+# Set the UTD ratio per run:  'redq_sac.utd_ratio = 1'  or  'redq_sac.utd_ratio = 10'
+# Set the run length per maze: 'redq_sac.epochs = 30' (UMaze), 50 (Medium), 80 (Large).
+
+include 'config/online/sac.gin'
+
+redq_sac.epochs = 30
+redq_sac.n_evals_per_epoch = 5
+redq_sac.utd_ratio = 1

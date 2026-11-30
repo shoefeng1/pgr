@@ -11,3 +11,4 @@ gin-config
 joblib
 tqdm
 matplotlib
+gymnasium-robotics>=1.3
