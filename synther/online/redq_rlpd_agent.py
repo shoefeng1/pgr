@@ -4,7 +4,8 @@ from redq.algos.core import (ReplayBuffer,
                              soft_update_model1_with_model2)
 from redq.algos.redq_sac import REDQSACAgent
 from synther.online.conditional_nets import Curiosity
-from synther.online.relevance import ReturnRelevance, TDErrorRelevance
+from synther.online.relevance import (KNNNoveltyRelevance, QDisagreementRelevance,
+                                     ReturnRelevance, RNDRelevance, TDErrorRelevance)
 from torch import Tensor
 from tqdm import trange
 
@@ -34,6 +35,16 @@ class REDQRLPDCondAgent(REDQSACAgent):
             self.cond_optimizer = None
         elif relevance_type == 'td_error':
             self.cond_net = TDErrorRelevance(agent=self)
+            self.cond_optimizer = None
+        elif relevance_type == 'rnd':
+            self.cond_net = RNDRelevance(obs_dim=self.obs_dim, hidden_size=cond_hidden_size).to(self.device)
+            # Train only the predictor; the target network stays fixed.
+            self.cond_optimizer = torch.optim.Adam(self.cond_net.predictor.parameters(), lr=self.lr)
+        elif relevance_type == 'q_disagreement':
+            self.cond_net = QDisagreementRelevance(agent=self)
+            self.cond_optimizer = None
+        elif relevance_type == 'knn_novelty':
+            self.cond_net = KNNNoveltyRelevance()
             self.cond_optimizer = None
         else:
             raise ValueError(f"Unknown relevance_type: {relevance_type!r}")

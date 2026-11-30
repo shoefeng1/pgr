@@ -480,6 +480,7 @@ class REDQCondTrainer(Trainer):
             fp16: bool = False,
             split_batches: bool = True,
             model_terminals: bool = False,
+            save_final_model: bool = True,
     ):
         super().__init__(
             diffusion_model,
@@ -501,8 +502,20 @@ class REDQCondTrainer(Trainer):
         )
 
         self.model_terminals = model_terminals
+        # Set False to keep only the conditioning scores at each retrain. The full-size
+        # model + optimizer + EMA checkpoint is large and is written at every retrain.
+        self.save_final_model = save_final_model
     
     def save_final(self, cond_distri, epoch, milestone):
+        if self.save_final_model:
+            self._save_final_model(epoch, milestone)
+
+        # Save the conditional distribution
+        # only need irews_buf and top_frac_indices
+        np.save(str(self.results_folder / f'irews_buf-ep{epoch}-step{milestone}.npy'), cond_distri.irews_buf)
+        np.save(str(self.results_folder / f'top_frac_indices-ep{epoch}-step{milestone}.npy'), cond_distri.top_frac_indices)
+
+    def _save_final_model(self, epoch, milestone):
         data = {
             'step': self.step,
             'model': self.accelerator.get_state_dict(self.model),
@@ -512,11 +525,6 @@ class REDQCondTrainer(Trainer):
         }
 
         torch.save(data, str(self.results_folder / f'model-ep{epoch}-step{milestone}.pt'))
-
-        # Save the conditional distribution
-        # only need irews_buf and top_frac_indices
-        np.save(str(self.results_folder / f'irews_buf-ep{epoch}-step{milestone}.npy'), cond_distri.irews_buf)
-        np.save(str(self.results_folder / f'top_frac_indices-ep{epoch}-step{milestone}.npy'), cond_distri.top_frac_indices)
 
     def load_final(self, epoch, milestone: int):
         accelerator = self.accelerator
@@ -571,7 +579,7 @@ class REDQCondTrainer(Trainer):
         return cond_distri
     
     def update_cond_normalizer(self, cond_distri, device=None):
-        data = cond_distri.irews_buf[:, None]
+        data = cond_distri.irews_buf[:cond_distri.buffer.size, None]
         data = torch.from_numpy(data).float()
         self.model.cond_normalizer.reset(data)
         self.ema.ema_model.cond_normalizer.reset(data)
@@ -613,7 +621,9 @@ class CondDistri(object):
                 with torch.no_grad():
                     self.irews_buf[idxs] = cond_net.compute_reward(obs, next_obs, actions, rewards, done).squeeze().cpu().numpy()
         
-        self.top_frac_indices = np.argsort(self.irews_buf, axis=0)[-int(top_frac * buffer.size):]
+        # irews_buf has max_size rows; only the first buffer.size are real data. Rank only
+        # those, or the zero padding outranks real transitions whose score is negative.
+        self.top_frac_indices = np.argsort(self.irews_buf[:buffer.size], axis=0)[-max(1, int(top_frac * buffer.size)):]
 
     def sample_batch(self, batch_size=32, idxs=None):
         """
@@ -633,7 +643,7 @@ class CondDistri(object):
 
     def sample_uncond(self, batch_size):
         # Sample batch_size randomly from self.irews
-        return self.irews_buf[np.random.choice(self.irews_buf.shape[0], batch_size, replace=True), None]
+        return self.irews_buf[np.random.choice(self.buffer.size, batch_size, replace=True), None]
     
     def sample_cond(self, batch_size):
         # Sample from top_frac highest values of self.irews

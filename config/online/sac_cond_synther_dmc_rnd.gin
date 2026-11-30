@@ -1,0 +1,8 @@
+# Same as sac_cond_synther_dmc.gin, but ranks/conditions on random network
+# distillation error of the next state instead of ICM curiosity.
+include 'config/online/sac_cond_synther_dmc.gin'
+
+redq_sac.relevance_type = 'rnd'
+RNDRelevance.feature_dim = 64
+# For a maze, score only the (x, y) position:
+# RNDRelevance.obs_dims = (0, 1)

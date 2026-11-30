@@ -63,7 +63,7 @@ def redq_sac(
         cond_top_frac=0.05,
         cfg_scale=1.0,
         cond_hidden_size=128,
-        relevance_type='curiosity',  # 'curiosity' | 'return' | 'td_error'
+        relevance_type='curiosity',  # see synther/online/relevance.py for the full list
         # following are bias evaluation related
         evaluate_bias=True,
         n_mc_eval=1000,
@@ -320,6 +320,8 @@ if __name__ == '__main__':
     parser.add_argument('--env', type=str, default='cheetah-run-v0')
     parser.add_argument('--log_dir', type=str, default='online_logs')
     parser.add_argument('--results_folder', type=str, default='./results')
+    parser.add_argument('--output_dir', type=str, default=None,
+                        help="Write training metrics here instead of synther/REDQ/data/<env>/<env>_s<log_dir>.")
     parser.add_argument('--gin_config_files', nargs='*', type=str,
                         default=['config/online/sac_cond_synther_dmc.gin'])
     parser.add_argument('--gin_params', nargs='*', type=str, default=[])
@@ -330,6 +332,8 @@ if __name__ == '__main__':
     set_device(args.device)
 
     logger_kwargs = setup_logger_kwargs(args.env, args.log_dir)
+    if args.output_dir:
+        logger_kwargs['output_dir'] = args.output_dir
 
     gin.parse_config_files_and_bindings(args.gin_config_files, args.gin_params)
 

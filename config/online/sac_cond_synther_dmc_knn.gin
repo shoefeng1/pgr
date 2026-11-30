@@ -1,0 +1,9 @@
+# Same as sac_cond_synther_dmc.gin, but ranks/conditions on the distance from the
+# next state to its k-th nearest neighbor in the replay buffer (state-coverage novelty).
+include 'config/online/sac_cond_synther_dmc.gin'
+
+redq_sac.relevance_type = 'knn_novelty'
+KNNNoveltyRelevance.k = 10
+KNNNoveltyRelevance.num_reference = 20000
+# For a maze, score only the (x, y) position:
+# KNNNoveltyRelevance.obs_dims = (0, 1)
