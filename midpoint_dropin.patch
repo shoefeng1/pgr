@@ -1,0 +1,856 @@
+diff --git a/MIDPOINT.md b/MIDPOINT.md
+new file mode 100644
+index 0000000..6e5329b
+--- /dev/null
++++ b/MIDPOINT.md
+@@ -0,0 +1,20 @@
++# Mid-point experiments (PointMaze)
++
++Setup (once): `pip install -e . gymnasium-robotics && bash scripts/smoke_test.sh`
++
++1. **Sanity check the maze** (a few minutes):
++   `python synther/online/online_cond.py --env pointmaze-umaze --gin_config_files config/online/sac_pointmaze.gin --gin_params 'redq_sac.epochs = 5' --log_dir sanity`
++2. **Timing check** (6 epochs, so it includes one diffusion retrain at step 5000):
++   `ENVS=pointmaze-umaze METHODS=pgr_curiosity SEEDS=99 EPOCHS=6 TAG=timing bash scripts/run_midpoint.sh`
++   then `cat logs/timing/timing.csv`.
++3. **Overnight grid** (priority order):
++   - P1 `bash scripts/run_midpoint.sh`  (UMaze sparse, 4 methods x 3 seeds)
++   - P2 `ENVS=pointmaze-medium SEEDS="0 1" bash scripts/run_midpoint.sh`
++   - P3 `ENVS=pointmaze-umaze-dense METHODS="sac_utd10 pgr_curiosity" SEEDS="0 1" bash scripts/run_midpoint.sh`
++   Set `PARALLEL=` to how many runs fit at once; relaunching skips finished runs.
++4. **Results** (works on partial runs):
++   `python scripts/plot_midpoint.py && python scripts/diagnose_samples.py`  -> `figures/midpoint/`
++
++Methods: `sac_utd1`, `sac_utd10` (real-data control, same UTD as the generative methods),
++`synther` (unguided, `cfg_scale = 0`), `pgr_curiosity` (curiosity-guided, top 25%).
++Envs: `pointmaze-{umaze,medium,large}[-dense]`, fixed start/goal; see `synther/online/maze_env.py`.
+diff --git a/config/online/sac_cond_synther_pointmaze.gin b/config/online/sac_cond_synther_pointmaze.gin
+new file mode 100644
+index 0000000..8e97f23
+--- /dev/null
++++ b/config/online/sac_cond_synther_pointmaze.gin
+@@ -0,0 +1,28 @@
++# PGR / SynthER on PointMaze with a compute-reduced diffusion schedule.
++#   PGR (curiosity-guided):  use as is.
++#   SynthER (unguided):      add 'redq_sac.cfg_scale = 0.0'  (sampler then uses only the
++#                            unconditional score; see ElucidatedDiffusion.sample).
++# Set the run length per maze: 'redq_sac.epochs = 30' (UMaze), 50 (Medium), 80 (Large).
++
++include 'config/online/sac_cond_synther_dmc.gin'
++
++redq_sac.epochs = 30
++redq_sac.n_evals_per_epoch = 5
++
++# Paper uses UTD 20. We use 10 for compute; the real-data control (sac_pointmaze.gin) must use the same value.
++redq_sac.utd_ratio = 10
++
++# Smaller diffusion schedule (paper/DMC: retrain every 10k, 100k train steps, 1M samples, 128 sampling steps).
++redq_sac.retrain_diffusion_every = 5000
++redq_sac.num_samples = 100000
++redq_sac.diffusion_buffer_size = 100000
++REDQCondTrainer.train_num_steps = 10000
++CondDiffusionGenerator.num_sample_steps = 32
++ResidualMLPDenoiser.mlp_width = 512
++
++# Relevance: curiosity (ICM), keep the top 25% as the conditioning target.
++redq_sac.cond_top_frac = 0.25
++
++# Save synthetic + real data at every retrain for scripts/diagnose_samples.py.
++redq_sac.dump_samples = True
++redq_sac.print_buffer_stats = False
+diff --git a/config/online/sac_pointmaze.gin b/config/online/sac_pointmaze.gin
+new file mode 100644
+index 0000000..7fa2411
+--- /dev/null
++++ b/config/online/sac_pointmaze.gin
+@@ -0,0 +1,10 @@
++# SAC baselines on PointMaze (real data only, no diffusion).
++# Run lengths / evaluation match sac_cond_synther_pointmaze.gin so curves are comparable.
++# Set the UTD ratio per run:  'redq_sac.utd_ratio = 1'  or  'redq_sac.utd_ratio = 10'
++# Set the run length per maze: 'redq_sac.epochs = 30' (UMaze), 50 (Medium), 80 (Large).
++
++include 'config/online/sac.gin'
++
++redq_sac.epochs = 30
++redq_sac.n_evals_per_epoch = 5
++redq_sac.utd_ratio = 1
+diff --git a/scripts/diagnose_samples.py b/scripts/diagnose_samples.py
+new file mode 100644
+index 0000000..314b0ef
+--- /dev/null
++++ b/scripts/diagnose_samples.py
+@@ -0,0 +1,258 @@
++"""Generation-quality diagnostics on the diffusion dumps (samples_t*.npz).
++
++Usage (from the repo root):
++    python scripts/diagnose_samples.py                       # TAG=midpoint
++    python scripts/diagnose_samples.py --tag midpoint --out figures/midpoint
++
++Reads   results/<tag>/<env>/<method>__s<seed>/samples_t<step>.npz   (written when redq_sac.dump_samples = True)
++Writes  <out>/diagnostics.csv, <out>/diagnostics.md   one row per (env, method, seed, retrain step)
++        <out>/diagnostics_over_time.png                wall-penetration and false-reward rates vs. retrain step
++        <out>/coverage_<env>.png                       real vs. synthetic (x, y) coverage + relevance map
++
++Metrics (synthetic transitions unless noted; obs = [x, y, vx, vy]):
++  wall_pct          % of synthetic next states whose (x, y) lies inside a wall cell or outside the maze.
++  teleport_pct      % of synthetic transitions whose |Δxy| exceeds the largest |Δxy| seen in real data.
++  syn_reward_pct    % of synthetic transitions with reward > 0.5 (sparse goal reward).
++  real_reward_pct   the same on the real buffer, for comparison.
++  false_reward_pct  % of synthetic transitions with reward > 0.5 whose next state is NOT within the goal
++                    radius (0.45), i.e. a hallucinated goal reward. Real data has ~0 here by definition.
++  syn_cell_cov      fraction of the maze's free cells that synthetic next states land in.
++  real_cell_cov     the same for the real buffer.
++Only the sparse mazes have a meaningful reward metric; for -dense envs the reward columns are left blank.
++"""
++import argparse
++import csv
++import glob
++import os
++import re
++import sys
++from collections import defaultdict
++
++import matplotlib
++
++matplotlib.use("Agg")
++import matplotlib.pyplot as plt
++import numpy as np
++from matplotlib.colors import LinearSegmentedColormap
++
++sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
++from synther.online.maze_env import GOAL_RADIUS, MAZES, goal_xy, in_wall, parse_name, wall_mask, xy_to_cell  # noqa: E402
++
++METHOD_LABELS = {"synther": "SynthER (unguided)", "pgr_curiosity": "PGR (curiosity)"}
++METHOD_COLORS = {"synther": "#1baf7a", "pgr_curiosity": "#eda100"}
++METHOD_LS = {"synther": "-.", "pgr_curiosity": ":"}
++BLUES = LinearSegmentedColormap.from_list(
++    "blues", ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"])
++TEXT, GRID, WALL = "#3b3b38", "#e4e3de", "#8a8983"
++
++
++def find_dumps(root, tag):
++    pat = re.compile(r"^(?P<method>.+)__s(?P<seed>\d+)$")
++    out = []
++    for path in glob.glob(os.path.join(root, tag, "*", "*", "samples_t*.npz")):
++        run_dir = os.path.dirname(path)
++        m = pat.match(os.path.basename(run_dir))
++        if not m:
++            continue
++        env = os.path.basename(os.path.dirname(run_dir))
++        t = int(re.search(r"samples_t(\d+)\.npz$", path).group(1))
++        out.append(dict(env=env, method=m["method"], seed=int(m["seed"]), t=t, path=path))
++    return sorted(out, key=lambda d: (d["env"], d["method"], d["seed"], d["t"]))
++
++
++def free_cell_coverage(xy, maze_map):
++    walls = wall_mask(maze_map)
++    row, col = xy_to_cell(xy, maze_map)
++    h, w = walls.shape
++    ok = (row >= 0) & (row < h) & (col >= 0) & (col < w)
++    visited = np.zeros_like(walls)
++    visited[row[ok], col[ok]] = True
++    free = ~walls
++    return (visited & free).sum() / free.sum()
++
++
++def metrics(d, env):
++    size, dense = parse_name(env)
++    maze = MAZES[size]["map"]
++    g = goal_xy(maze)
++
++    s, s2 = d["syn_obs"], d["syn_next_obs"]
++    r = np.ravel(d["syn_rew"])
++    rs, rs2 = d["real_obs"], d["real_next_obs"]
++    rr = np.ravel(d["real_rew"])
++
++    real_step = np.linalg.norm(rs2[:, :2] - rs[:, :2], axis=1)
++    syn_step = np.linalg.norm(s2[:, :2] - s[:, :2], axis=1)
++    max_real_step = real_step.max() if len(real_step) else np.inf
++
++    row = dict(
++        n_syn=len(s), n_real=len(rs),
++        wall_pct=100 * in_wall(s2[:, :2], maze).mean(),
++        real_wall_pct=100 * in_wall(rs2[:, :2], maze).mean(),
++        teleport_pct=100 * (syn_step > max_real_step).mean(),
++        syn_cell_cov=free_cell_coverage(s2[:, :2], maze),
++        real_cell_cov=free_cell_coverage(rs2[:, :2], maze),
++    )
++    if dense:
++        row.update(syn_reward_pct=np.nan, real_reward_pct=np.nan, false_reward_pct=np.nan)
++    else:
++        at_goal = np.linalg.norm(s2[:, :2] - g, axis=1) <= GOAL_RADIUS
++        rewarded = r > 0.5
++        row.update(
++            syn_reward_pct=100 * rewarded.mean(),
++            real_reward_pct=100 * (rr > 0.5).mean(),
++            false_reward_pct=100 * (rewarded & ~at_goal).mean(),
++        )
++    return row
++
++
++def draw_maze(ax, maze_map):
++    walls = wall_mask(maze_map)
++    h, w = walls.shape
++    for i in range(h):
++        for j in range(w):
++            if walls[i, j]:
++                ax.add_patch(plt.Rectangle((j - w / 2, h / 2 - i - 1), 1, 1, color=WALL, lw=0, zorder=3))
++    gx, gy = goal_xy(maze_map)
++    ax.add_patch(plt.Circle((gx, gy), GOAL_RADIUS, fill=False, ec=TEXT, lw=1.5, ls="--", zorder=4))
++    ax.set_xlim(-w / 2, w / 2)
++    ax.set_ylim(-h / 2, h / 2)
++    ax.set_aspect("equal")
++    ax.set_xticks([])
++    ax.set_yticks([])
++    for sp in ax.spines.values():
++        sp.set_visible(False)
++
++
++def coverage_figure(env, dumps, out):
++    """One row per method (last dump of the lowest seed): real hist | synthetic hist | real colored by relevance."""
++    size, _ = parse_name(env)
++    maze = MAZES[size]["map"]
++    h, w = len(maze), len(maze[0])
++    rows = []
++    for method in ["synther", "pgr_curiosity"] + sorted({x["method"] for x in dumps} - {"synther", "pgr_curiosity"}):
++        cand = [x for x in dumps if x["method"] == method]
++        if not cand:
++            continue
++        seed = min(x["seed"] for x in cand)
++        last = max((x for x in cand if x["seed"] == seed), key=lambda x: x["t"])
++        rows.append((method, last))
++    if not rows:
++        return
++    fig, axes = plt.subplots(len(rows), 3, figsize=(3.2 * 3 * w / max(h, w) + 1, 3.2 * len(rows) * h / max(h, w) + 0.6),
++                             squeeze=False)
++    bins = [np.linspace(-w / 2, w / 2, 8 * w + 1), np.linspace(-h / 2, h / 2, 8 * h + 1)]
++    for (method, info), ax_row in zip(rows, axes):
++        d = np.load(info["path"])
++        real_xy, syn_xy = d["real_next_obs"][:, :2], d["syn_next_obs"][:, :2]
++        for ax, xy, title in [(ax_row[0], real_xy, "real buffer"),
++                              (ax_row[1], syn_xy, "synthetic")]:
++            H, _, _ = np.histogram2d(xy[:, 0], xy[:, 1], bins=bins)
++            H = np.where(H > 0, np.log1p(H), np.nan)
++            ax.pcolormesh(bins[0], bins[1], H.T, cmap=BLUES, zorder=1)
++            draw_maze(ax, maze)
++            ax.set_title(f"{METHOD_LABELS.get(method, method)}\n{title}, t={info['t']:,}", fontsize=9, color=TEXT)
++        ax = ax_row[2]
++        rel = np.ravel(d["real_relevance"])
++        order = np.argsort(rel)
++        sc = ax.scatter(real_xy[order, 0], real_xy[order, 1], c=rel[order], cmap=BLUES, s=2, lw=0, zorder=2)
++        draw_maze(ax, maze)
++        ax.set_title("real buffer colored by relevance\n(curiosity score)", fontsize=9, color=TEXT)
++        cb = fig.colorbar(sc, ax=ax, fraction=0.046, pad=0.02)
++        cb.ax.tick_params(labelsize=7, colors=TEXT)
++        cb.outline.set_visible(False)
++    fig.suptitle(f"{env}: log visit density (darker = more), goal = dashed circle", fontsize=10, color=TEXT)
++    fig.tight_layout()
++    fig.savefig(os.path.join(out, f"coverage_{env}.png"), dpi=200, bbox_inches="tight")
++    plt.close(fig)
++
++
++def over_time_figure(rows, out):
++    envs = sorted({r["env"] for r in rows})
++    panels = [("wall_pct", "synthetic next states in walls (%)"),
++              ("false_reward_pct", "hallucinated goal rewards (%)")]
++    fig, axes = plt.subplots(len(envs), 2, figsize=(8.4, 3.0 * len(envs)), squeeze=False)
++    for env, ax_row in zip(envs, axes):
++        for (key, ylabel), ax in zip(panels, ax_row):
++            by_method = defaultdict(lambda: defaultdict(list))
++            for r in rows:
++                if r["env"] == env and not np.isnan(r[key]):
++                    by_method[r["method"]][r["t"]].append(r[key])
++            for method, series in by_method.items():
++                ts = sorted(series)
++                mean = np.array([np.mean(series[t]) for t in ts])
++                ax.plot(np.array(ts) / 1000, mean, marker="o", ms=5, lw=2,
++                        color=METHOD_COLORS.get(method, TEXT), ls=METHOD_LS.get(method, "-"),
++                        label=METHOD_LABELS.get(method, method))
++            ax.set_title(env, fontsize=10, color=TEXT)
++            ax.set_xlabel("env steps at retrain (thousands)", color=TEXT)
++            ax.set_ylabel(ylabel, color=TEXT, fontsize=9)
++            ax.set_ylim(bottom=0)
++            ax.grid(True, color=GRID, lw=0.8)
++            ax.set_axisbelow(True)
++            for side in ("top", "right"):
++                ax.spines[side].set_visible(False)
++            ax.tick_params(colors=TEXT, labelsize=8)
++    handles, labels = axes[0][0].get_legend_handles_labels()
++    if handles:
++        fig.legend(handles, labels, loc="upper center", ncol=len(labels), frameon=False, fontsize=9,
++                   bbox_to_anchor=(0.5, 1.04))
++    fig.tight_layout()
++    fig.savefig(os.path.join(out, "diagnostics_over_time.png"), dpi=200, bbox_inches="tight")
++    plt.close(fig)
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--tag", default="midpoint")
++    ap.add_argument("--results_root", default="results")
++    ap.add_argument("--out", default=None)
++    args = ap.parse_args()
++    out = args.out or os.path.join("figures", args.tag)
++    os.makedirs(out, exist_ok=True)
++
++    dumps = find_dumps(args.results_root, args.tag)
++    if not dumps:
++        raise SystemExit(f"No samples_t*.npz under {args.results_root}/{args.tag}/ (was redq_sac.dump_samples = True?)")
++
++    rows = []
++    for info in dumps:
++        d = np.load(info["path"])
++        rows.append(dict(env=info["env"], method=info["method"], seed=info["seed"], t=info["t"],
++                         **metrics(d, info["env"])))
++
++    keys = list(rows[0].keys())
++    with open(os.path.join(out, "diagnostics.csv"), "w", newline="") as f:
++        wr = csv.DictWriter(f, fieldnames=keys)
++        wr.writeheader()
++        wr.writerows(rows)
++
++    # Markdown summary: mean over seeds, per (env, method, retrain step).
++    agg = defaultdict(list)
++    for r in rows:
++        agg[(r["env"], r["method"], r["t"])].append(r)
++    cols = ["wall_pct", "teleport_pct", "syn_reward_pct", "real_reward_pct", "false_reward_pct",
++            "syn_cell_cov", "real_cell_cov"]
++
++    def f(v):
++        return "–" if np.isnan(v) else f"{v:.2f}"
++
++    lines = ["| Env | Method | Step | Seeds | In walls % | Teleport % | Syn reward % | Real reward % | "
++             "False reward % | Syn cell cov | Real cell cov |",
++             "|---|---|---|---|---|---|---|---|---|---|---|"]
++    for (env, method, t), rs in sorted(agg.items()):
++        vals = [np.mean([r[c] for r in rs]) for c in cols]
++        lines.append(f"| {env} | {METHOD_LABELS.get(method, method)} | {t:,} | {len(rs)} | " +
++                     " | ".join(f(v) for v in vals) + " |")
++    with open(os.path.join(out, "diagnostics.md"), "w") as fh:
++        fh.write("\n".join(lines) + "\n")
++    print("\n".join(lines))
++
++    over_time_figure(rows, out)
++    for env in sorted({x["env"] for x in dumps}):
++        coverage_figure(env, [x for x in dumps if x["env"] == env], out)
++    print(f"\nWrote diagnostics for {len(dumps)} dumps to {out}/")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/plot_midpoint.py b/scripts/plot_midpoint.py
+new file mode 100644
+index 0000000..d6f2ebd
+--- /dev/null
++++ b/scripts/plot_midpoint.py
+@@ -0,0 +1,173 @@
++"""Learning curves + summary table for the mid-point runs.
++
++Usage (from the repo root):
++    python scripts/plot_midpoint.py                 # TAG=midpoint, all envs found
++    python scripts/plot_midpoint.py --tag midpoint --out figures/midpoint
++
++Reads   synther/REDQ/data/<env>/<env>_s<tag>__<method>__s<seed>/progress.txt
++Writes  <out>/curves.png, <out>/curves.pdf   one panel per env, mean ± standard error over seeds
++        <out>/summary.csv, <out>/summary.md  per (env, method): seeds, final return, success onset,
++                                             fraction of seeds that ever reached the goal, run hours
++        <out>/compute.txt                    total wall-clock hours across all runs (Section 3)
++
++Metric: AverageTestEpRet. With the sparse fixed-goal PointMaze (continuing task), the return is
++the number of steps spent within 0.45 of the goal, so return > 0 means the deterministic
++policy reached the goal.
++"""
++import argparse
++import csv
++import glob
++import os
++import re
++from collections import defaultdict
++
++import matplotlib
++
++matplotlib.use("Agg")
++import matplotlib.pyplot as plt
++import numpy as np
++
++# Fixed method -> color/linestyle mapping (color follows the method, never its rank).
++METHODS = {
++    "sac_utd1":      dict(label="SAC (UTD 1)",                 color="#2a78d6", ls="-"),
++    "sac_utd10":     dict(label="SAC (UTD 10, real only)",     color="#eb6834", ls="--"),
++    "synther":       dict(label="SynthER (unguided)",          color="#1baf7a", ls="-."),
++    "pgr_curiosity": dict(label="PGR (curiosity)",             color="#eda100", ls=":"),
++}
++TEXT = "#3b3b38"
++GRID = "#e4e3de"
++
++
++def load_runs(data_root, tag):
++    """-> {env: {method: [ (steps, returns, hours) per seed ]}}"""
++    runs = defaultdict(lambda: defaultdict(list))
++    pat = re.compile(rf"^(?P<env>.+)_s{re.escape(tag)}__(?P<method>.+)__s(?P<seed>\d+)$")
++    for path in sorted(glob.glob(os.path.join(data_root, "*", "*", "progress.txt"))):
++        m = pat.match(os.path.basename(os.path.dirname(path)))
++        if not m:
++            continue
++        try:
++            d = np.genfromtxt(path, delimiter="\t", names=True)
++        except Exception as e:  # empty / half-written file
++            print(f"skip {path}: {e}")
++            continue
++        if d.size == 0:
++            continue
++        d = np.atleast_1d(d)
++        runs[m["env"]][m["method"]].append(dict(
++            seed=int(m["seed"]),
++            steps=d["TotalEnvInteracts"] + 1,
++            ret=d["AverageTestEpRet"],
++            hours=float(d["Time"][-1]) / 3600.0,
++        ))
++    return runs
++
++
++def align(seeds):
++    """Truncate seeds to the shortest run so the mean is over the same steps."""
++    n = min(len(s["steps"]) for s in seeds)
++    return seeds[0]["steps"][:n], np.stack([s["ret"][:n] for s in seeds])
++
++
++def summarize(runs, last_k=3):
++    rows = []
++    for env in sorted(runs):
++        for method in [m for m in METHODS if m in runs[env]] + [m for m in runs[env] if m not in METHODS]:
++            seeds = runs[env][method]
++            steps, R = align(seeds)
++            final = R[:, -last_k:].mean(axis=1)
++            onset = []
++            for s in seeds:
++                hit = np.nonzero(s["ret"] > 0)[0]
++                onset.append(s["steps"][hit[0]] if len(hit) else np.nan)
++            onset = np.array(onset, dtype=float)
++            rows.append(dict(
++                env=env, method=method, n_seeds=len(seeds), env_steps=int(steps[-1]),
++                final_return_mean=final.mean(),
++                final_return_se=final.std(ddof=1) / np.sqrt(len(final)) if len(final) > 1 else np.nan,
++                frac_seeds_reached_goal=np.mean(~np.isnan(onset)),
++                first_success_step_median=np.nanmedian(onset) if (~np.isnan(onset)).any() else np.nan,
++                hours_per_run=np.mean([s["hours"] for s in seeds]),
++            ))
++    return rows
++
++
++def plot(runs, out):
++    envs = sorted(runs)
++    fig, axes = plt.subplots(1, len(envs), figsize=(4.2 * len(envs), 3.3), squeeze=False)
++    for ax, env in zip(axes[0], envs):
++        for method, style in METHODS.items():
++            if method not in runs[env]:
++                continue
++            steps, R = align(runs[env][method])
++            mean = R.mean(axis=0)
++            se = R.std(axis=0, ddof=1) / np.sqrt(len(R)) if len(R) > 1 else np.zeros_like(mean)
++            ax.plot(steps / 1000, mean, color=style["color"], ls=style["ls"], lw=2,
++                    label=f'{style["label"]} (n={len(R)})')
++            ax.fill_between(steps / 1000, mean - se, mean + se, color=style["color"], alpha=0.15, lw=0)
++        ax.set_title(env, color=TEXT, fontsize=11)
++        ax.set_xlabel("environment steps (thousands)", color=TEXT)
++        ax.grid(True, color=GRID, lw=0.8)
++        ax.set_axisbelow(True)
++        for side in ("top", "right"):
++            ax.spines[side].set_visible(False)
++        for side in ("left", "bottom"):
++            ax.spines[side].set_color(GRID)
++        ax.tick_params(colors=TEXT, labelsize=9)
++    axes[0][0].set_ylabel("test return (steps at goal)", color=TEXT)
++    handles, labels = axes[0][0].get_legend_handles_labels()
++    fig.legend(handles, labels, loc="upper center", ncol=min(4, len(labels)), frameon=False,
++               fontsize=9, bbox_to_anchor=(0.5, 1.06))
++    fig.tight_layout()
++    for ext in ("png", "pdf"):
++        fig.savefig(os.path.join(out, f"curves.{ext}"), dpi=200, bbox_inches="tight")
++    plt.close(fig)
++
++
++def write_tables(rows, out):
++    keys = list(rows[0].keys())
++    with open(os.path.join(out, "summary.csv"), "w", newline="") as f:
++        w = csv.DictWriter(f, fieldnames=keys)
++        w.writeheader()
++        w.writerows(rows)
++
++    def fmt(v, nd=1):
++        return "–" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:.{nd}f}"
++
++    lines = ["| Env | Method | Seeds | Env steps | Final return (± SE) | Seeds reaching goal | Median first-success step | Hours/run |",
++             "|---|---|---|---|---|---|---|---|"]
++    for r in rows:
++        label = METHODS.get(r["method"], {}).get("label", r["method"])
++        lines.append(f'| {r["env"]} | {label} | {r["n_seeds"]} | {r["env_steps"]:,} | '
++                     f'{fmt(r["final_return_mean"])} ± {fmt(r["final_return_se"])} | '
++                     f'{r["frac_seeds_reached_goal"]:.0%} | {fmt(r["first_success_step_median"], 0)} | '
++                     f'{fmt(r["hours_per_run"], 2)} |')
++    with open(os.path.join(out, "summary.md"), "w") as f:
++        f.write("\n".join(lines) + "\n")
++    print("\n".join(lines))
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--tag", default="midpoint")
++    ap.add_argument("--data_root", default="synther/REDQ/data")
++    ap.add_argument("--out", default=None)
++    args = ap.parse_args()
++    out = args.out or os.path.join("figures", args.tag)
++    os.makedirs(out, exist_ok=True)
++
++    runs = load_runs(args.data_root, args.tag)
++    if not runs:
++        raise SystemExit(f"No runs with tag {args.tag!r} under {args.data_root}")
++    plot(runs, out)
++    rows = summarize(runs)
++    write_tables(rows, out)
++    total_h = sum(s["hours"] for env in runs.values() for seeds in env.values() for s in seeds)
++    n = sum(len(seeds) for env in runs.values() for seeds in env.values())
++    with open(os.path.join(out, "compute.txt"), "w") as f:
++        f.write(f"{n} runs, {total_h:.1f} wall-clock hours total (from the logger's Time column)\n")
++    print(f"\n{n} runs, {total_h:.1f} wall-clock hours total. Figures and tables in {out}/")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/run_midpoint.sh b/scripts/run_midpoint.sh
+new file mode 100644
+index 0000000..bdc00bc
+--- /dev/null
++++ b/scripts/run_midpoint.sh
+@@ -0,0 +1,99 @@
++#!/usr/bin/env bash
++# Launch the mid-point experiment grid: (env x method x seed), PARALLEL runs at a time.
++#
++# Usage (from the repo root):
++#   bash scripts/run_midpoint.sh                      # P1: UMaze sparse, 4 methods, 3 seeds
++#   ENVS="pointmaze-medium" SEEDS="0 1" bash scripts/run_midpoint.sh
++#   ENVS="pointmaze-umaze-dense" METHODS="sac_utd10 pgr_curiosity" SEEDS="0 1" bash scripts/run_midpoint.sh
++#
++#   Timing check first (2 epochs of PGR, nothing else):
++#   ENVS="pointmaze-umaze" METHODS="pgr_curiosity" SEEDS="99" EPOCHS=2 TAG=timing bash scripts/run_midpoint.sh
++#
++# Env vars:
++#   ENVS     space-separated env ids (default: pointmaze-umaze)
++#   METHODS  any of: sac_utd1 sac_utd10 synther pgr_curiosity (default: all four)
++#   SEEDS    default "0 1 2"
++#   PARALLEL runs at once (default 2; on one GPU, 2-4 usually fits)
++#   DEVICE   cpu | cuda | mps (default: auto)
++#   EPOCHS   override the per-maze run length (e.g. 2 for a timing check)
++#   TAG      experiment tag, used in folder names (default: midpoint)
++#   DRY_RUN=1 only print the commands
++#
++# Outputs:
++#   training curves   synther/REDQ/data/<env>/<env>_s<TAG>__<method>__s<seed>/progress.txt
++#   diffusion dumps   results/<TAG>/<env>/<method>__s<seed>/samples_t*.npz
++#   stdout logs       logs/<TAG>/<env>__<method>__s<seed>.log
++#   timing            logs/<TAG>/timing.csv   (start, end, seconds, exit code: for the compute section)
++# Completed runs leave a .done marker and are skipped on relaunch.
++set -euo pipefail
++
++ENVS=${ENVS:-"pointmaze-umaze"}
++METHODS=${METHODS:-"sac_utd1 sac_utd10 synther pgr_curiosity"}
++SEEDS=${SEEDS:-"0 1 2"}
++PARALLEL=${PARALLEL:-2}
++DEVICE=${DEVICE:-}
++EPOCHS=${EPOCHS:-}
++TAG=${TAG:-midpoint}
++DRY_RUN=${DRY_RUN:-0}
++
++LOG_ROOT="logs/${TAG}"
++JOB_DIR="${LOG_ROOT}/jobs"
++mkdir -p "$JOB_DIR"
++rm -f "$JOB_DIR"/*.sh
++[ -f "${LOG_ROOT}/timing.csv" ] || echo "run,start,end,seconds,exit_code" > "${LOG_ROOT}/timing.csv"
++
++epochs_for() {
++  if [ -n "$EPOCHS" ]; then echo "$EPOCHS"; return; fi
++  case "$1" in
++    pointmaze-umaze*)  echo 30 ;;
++    pointmaze-medium*) echo 50 ;;
++    pointmaze-large*)  echo 80 ;;
++    *)                 echo 100 ;;
++  esac
++}
++
++method_args() {
++  case "$1" in
++    sac_utd1)      echo "--gin_config_files config/online/sac_pointmaze.gin --gin_params 'redq_sac.utd_ratio = 1'" ;;
++    sac_utd10)     echo "--gin_config_files config/online/sac_pointmaze.gin --gin_params 'redq_sac.utd_ratio = 10'" ;;
++    synther)       echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params 'redq_sac.cfg_scale = 0.0'" ;;
++    pgr_curiosity) echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params" ;;
++    *) echo "Unknown method: $1" >&2; exit 1 ;;
++  esac
++}
++
++n_jobs=0
++for env in $ENVS; do
++  for method in $METHODS; do
++    for seed in $SEEDS; do
++      run="${env}__${method}__s${seed}"
++      results="results/${TAG}/${env}/${method}__s${seed}"
++      log="${LOG_ROOT}/${run}.log"
++      done_marker="${LOG_ROOT}/${run}.done"
++      if [ -f "$done_marker" ]; then echo "skip (done): $run"; continue; fi
++      device_arg=""; [ -n "$DEVICE" ] && device_arg="--device $DEVICE"
++      cmd="python synther/online/online_cond.py --env ${env} $(method_args "$method") \
++'redq_sac.seed = ${seed}' 'redq_sac.epochs = $(epochs_for "$env")' \
++--log_dir ${TAG}__${method}__s${seed} --results_folder ${results} ${device_arg}"
++      cat > "${JOB_DIR}/${run}.sh" <<EOF
++#!/usr/bin/env bash
++mkdir -p "${results}"
++start=\$(date +%s)
++echo "[\$(date '+%F %T')] start ${run}"
++${cmd} > "${log}" 2>&1
++code=\$?
++end=\$(date +%s)
++echo "${run},\${start},\${end},\$((end-start)),\${code}" >> "${LOG_ROOT}/timing.csv"
++if [ \$code -eq 0 ]; then touch "${done_marker}"; echo "[\$(date '+%F %T')] done  ${run} (\$((end-start))s)";
++else echo "[\$(date '+%F %T')] FAIL  ${run} (exit \$code) -> see ${log}"; fi
++EOF
++      n_jobs=$((n_jobs+1))
++      if [ "$DRY_RUN" = "1" ]; then echo "$cmd"; fi
++    done
++  done
++done
++
++if [ "$DRY_RUN" = "1" ] || [ "$n_jobs" -eq 0 ]; then echo "$n_jobs job(s) prepared."; exit 0; fi
++echo "Running $n_jobs job(s), $PARALLEL at a time. Logs in ${LOG_ROOT}/"
++ls "$JOB_DIR"/*.sh | xargs -P "$PARALLEL" -n 1 bash
++echo "All jobs finished. Timing in ${LOG_ROOT}/timing.csv"
+diff --git a/synther/online/dmc_env.py b/synther/online/dmc_env.py
+index 45ed574..8f9d22b 100644
+--- a/synther/online/dmc_env.py
++++ b/synther/online/dmc_env.py
+@@ -89,7 +89,12 @@ class DMCEnv(gym.Env):
+ 
+ 
+ def make_env(env_name: str) -> gym.Env:
+-    """`cheetah-run-v0` -> DMCEnv('cheetah', 'run'); anything else -> gymnasium.make."""
++    """`cheetah-run-v0` -> DMCEnv('cheetah', 'run'); `pointmaze-*` -> fixed-goal PointMaze
++    (see maze_env.py); anything else -> gymnasium.make."""
++    from synther.online.maze_env import is_pointmaze, make_pointmaze
++
++    if is_pointmaze(env_name):
++        return make_pointmaze(env_name)
+     match = _DMC_ID.match(env_name)
+     if match:
+         from dm_control import suite
+diff --git a/synther/online/maze_env.py b/synther/online/maze_env.py
+new file mode 100644
+index 0000000..f3fc494
+--- /dev/null
++++ b/synther/online/maze_env.py
+@@ -0,0 +1,164 @@
++"""PointMaze (Gymnasium-Robotics) environments with a FIXED start and goal.
++
++Env ids understood by `make_env` (synther/online/dmc_env.py):
++
++    pointmaze-umaze           sparse reward, shortest path  6 cells, 300 steps
++    pointmaze-medium          sparse reward, shortest path 11 cells, 600 steps
++    pointmaze-large           sparse reward, shortest path 15 cells, 800 steps
++    pointmaze-<size>-dense    same maze, dense reward exp(-dist to goal)
++
++Design choices (keep these in the report):
++  * Fixed start 'r' and goal 'g' cells, so "difficulty" means one thing per maze. The goal
++    cell of each map is the cell farthest from the start by BFS shortest path.
++  * continuing_task=True, reset_target=False: reaching the goal does NOT end the episode and
++    the goal never moves. This means no terminal states (same as the DMC setup the code was
++    tested on, so `modelled_terminals = False` stays valid). With the sparse reward, the
++    episode return = number of steps spent within 0.45 of the goal, so return > 0 means success.
++  * Observation = obs["observation"] = [x, y, vx, vy] only. With a fixed goal, the
++    achieved/desired goal entries carry no extra information.
++
++This module keeps its gymnasium imports inside functions, so the analysis scripts can import
++MAZES / helpers without MuJoCo installed.
++"""
++import re
++
++import numpy as np
++
++# 1 = wall, 0 = free, 'r' = reset (start) cell, 'g' = goal cell.
++MAZES = {
++    "umaze": dict(
++        map=[[1, 1, 1, 1, 1],
++             [1, 'r', 0, 0, 1],
++             [1, 1, 1, 0, 1],
++             [1, 'g', 0, 0, 1],
++             [1, 1, 1, 1, 1]],
++        max_episode_steps=300, shortest_path=6),
++    "medium": dict(
++        map=[[1, 1, 1, 1, 1, 1, 1, 1],
++             [1, 'r', 0, 1, 1, 0, 0, 1],
++             [1, 0, 0, 1, 0, 0, 0, 1],
++             [1, 1, 0, 0, 0, 1, 1, 1],
++             [1, 0, 0, 1, 0, 0, 0, 1],
++             [1, 0, 1, 0, 0, 1, 0, 1],
++             [1, 0, 0, 0, 1, 'g', 0, 1],
++             [1, 1, 1, 1, 1, 1, 1, 1]],
++        max_episode_steps=600, shortest_path=11),
++    "large": dict(
++        map=[[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
++             [1, 'r', 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
++             [1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1],
++             [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
++             [1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1],
++             [1, 0, 0, 1, 'g', 1, 0, 0, 0, 0, 0, 1],
++             [1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1],
++             [1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
++             [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
++        max_episode_steps=800, shortest_path=15),
++}
++
++GOAL_RADIUS = 0.45      # PointMaze's success threshold
++MAZE_SCALE = 1.0        # PointMaze default maze_size_scaling
++
++_ID = re.compile(r"^pointmaze-(?P<size>[a-z]+)(?P<dense>-dense)?$")
++
++
++def is_pointmaze(env_name: str) -> bool:
++    return env_name.startswith("pointmaze-")
++
++
++def parse_name(env_name: str):
++    m = _ID.match(env_name)
++    if not m or m.group("size") not in MAZES:
++        raise ValueError(f"Unknown PointMaze id {env_name!r}. Use pointmaze-<{'|'.join(MAZES)}>[-dense].")
++    return m.group("size"), bool(m.group("dense"))
++
++
++# ---------------------------------------------------------------- geometry helpers (no gym needed)
++
++def xy_to_cell(xy, maze_map, scale=MAZE_SCALE):
++    """Continuous (x, y) -> integer (row, col), using PointMaze's convention
++    (maze centered at the origin, row 0 at the top, +y up)."""
++    xy = np.asarray(xy, dtype=np.float64)
++    h, w = len(maze_map), len(maze_map[0])
++    col = np.floor((xy[..., 0] + w * scale / 2) / scale).astype(int)
++    row = np.floor((h * scale / 2 - xy[..., 1]) / scale).astype(int)
++    return row, col
++
++
++def cell_to_xy(row, col, maze_map, scale=MAZE_SCALE):
++    h, w = len(maze_map), len(maze_map[0])
++    return np.array([(col + 0.5) * scale - w * scale / 2, h * scale / 2 - (row + 0.5) * scale])
++
++
++def wall_mask(maze_map):
++    return np.array([[c == 1 for c in row] for row in maze_map], dtype=bool)
++
++
++def in_wall(xy, maze_map, scale=MAZE_SCALE):
++    """Boolean array: True where (x, y) lies in a wall cell or outside the map."""
++    row, col = xy_to_cell(xy, maze_map, scale)
++    walls = wall_mask(maze_map)
++    h, w = walls.shape
++    outside = (row < 0) | (row >= h) | (col < 0) | (col >= w)
++    inside = np.zeros_like(outside)
++    ok = ~outside
++    inside[ok] = walls[row[ok], col[ok]]
++    return inside | outside
++
++
++def goal_xy(maze_map, scale=MAZE_SCALE):
++    for i, row in enumerate(maze_map):
++        for j, c in enumerate(row):
++            if c == 'g':
++                return cell_to_xy(i, j, maze_map, scale)
++    raise ValueError("map has no goal cell")
++
++
++# ---------------------------------------------------------------- env construction
++
++def _latest_id(prefix: str) -> str:
++    import gymnasium as gym
++    ids = [k for k in gym.registry if k.startswith(prefix + "-v")]
++    if not ids:
++        raise RuntimeError(f"No {prefix} env registered. Is gymnasium-robotics installed?")
++    return max(ids, key=lambda k: int(k.rsplit("-v", 1)[1]))
++
++
++def make_pointmaze(env_name: str):
++    import gymnasium as gym
++    import gymnasium_robotics
++
++    gym.register_envs(gymnasium_robotics)
++    size, dense = parse_name(env_name)
++    spec = MAZES[size]
++    env = gym.make(
++        _latest_id("PointMaze_UMaze"),     # the class is the same for every map; maze_map overrides it
++        maze_map=spec["map"],
++        reward_type="dense" if dense else "sparse",
++        continuing_task=True,
++        reset_target=False,
++        max_episode_steps=spec["max_episode_steps"],
++    )
++    return ObservationOnly(env)
++
++
++def _obs_only_wrapper():
++    import gymnasium as gym
++
++    class _ObservationOnly(gym.ObservationWrapper):
++        """Dict obs -> obs['observation'] ([x, y, vx, vy]) as float32."""
++
++        def __init__(self, env):
++            super().__init__(env)
++            box = env.observation_space["observation"]
++            self.observation_space = gym.spaces.Box(
++                low=box.low.astype(np.float32), high=box.high.astype(np.float32), dtype=np.float32)
++
++        def observation(self, obs):
++            return np.asarray(obs["observation"], dtype=np.float32)
++
++    return _ObservationOnly
++
++
++def ObservationOnly(env):
++    return _obs_only_wrapper()(env)
+diff --git a/synther/online/online_cond.py b/synther/online/online_cond.py
+index bd53dbf..87cb992 100644
+--- a/synther/online/online_cond.py
++++ b/synther/online/online_cond.py
+@@ -2,6 +2,7 @@ import warnings
+ 
+ warnings.filterwarnings("ignore")
+ 
++import os
+ import sys
+ import time
+ 
+@@ -56,6 +57,7 @@ def redq_sac(
+         diffusion_start=0,
+         disable_diffusion=True,
+         print_buffer_stats=True,
++        dump_samples=False,
+         skip_reward_norm=True,
+         model_terminals=False,
+         # conditional generation hyperparameters
+@@ -217,6 +219,23 @@ def redq_sac(
+             observations, actions, rewards, next_observations, terminals = generator.sample(num_samples=num_samples,
+                                                                                             cfg_scale=cfg_scale)
+ 
++            if dump_samples:
++                # Snapshot of synthetic vs. real data for offline diagnostics (scripts/diagnose_samples.py).
++                n_real = agent.replay_buffer.size
++                os.makedirs(args.results_folder, exist_ok=True)
++                dump_path = os.path.join(args.results_folder, f'samples_t{t + 1}.npz')
++                np.savez_compressed(
++                    dump_path,
++                    env_name=env_name, t=t + 1, cfg_scale=cfg_scale, cond_top_frac=cond_top_frac,
++                    syn_obs=observations, syn_act=actions, syn_rew=rewards, syn_next_obs=next_observations,
++                    real_obs=agent.replay_buffer.obs1_buf[:n_real], real_act=agent.replay_buffer.acts_buf[:n_real],
++                    real_rew=agent.replay_buffer.rews_buf[:n_real],
++                    real_next_obs=agent.replay_buffer.obs2_buf[:n_real],
++                    real_relevance=cond_distri.irews_buf[:n_real],
++                    top_frac_idx=cond_distri.top_frac_indices,
++                )
++                print(f'Saved diagnostic samples to {dump_path}')
++
+             print(f'Adding {num_samples} samples to replay buffer.')
+             for o, a, r, o2, term in zip(observations, actions, rewards, next_observations, terminals):
+                 agent.diffusion_buffer.store(o, a, r, o2, term)

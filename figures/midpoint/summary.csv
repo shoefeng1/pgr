@@ -1,0 +1,11 @@
+env,method,n_seeds,env_steps,final_return_mean,final_return_se,frac_seeds_reached_goal,first_success_step_median,hours_per_run
+pointmaze-medium,sac_utd1,3,50000,0.0,0.0,0.6666666666666666,28500.0,0.2508520641150298
+pointmaze-medium,sac_utd10,3,50000,0.0,0.0,0.3333333333333333,22000.0,0.821899280835081
+pointmaze-medium,synther,3,50000,0.0,0.0,0.0,nan,1.2199953037058864
+pointmaze-medium,pgr_curiosity,3,50000,0.0,0.0,0.0,nan,1.1669734567403793
+pointmaze-umaze,sac_utd1,3,30000,0.0,0.0,0.0,nan,0.14306173090581542
+pointmaze-umaze,sac_utd10,3,30000,0.0,0.0,0.0,nan,0.4468155088689592
+pointmaze-umaze,synther,3,30000,0.0,0.0,0.0,nan,0.5511168121629292
+pointmaze-umaze,pgr_curiosity,3,30000,0.0,0.0,0.0,nan,0.6058331184917026
+pointmaze-umaze-dense,sac_utd10,2,30000,60.94329616666667,0.07280816666666821,1.0,1000.0,0.40528169373671213
+pointmaze-umaze-dense,pgr_curiosity,2,30000,60.9818125,0.1306731666666678,1.0,1000.0,0.5549456304642889

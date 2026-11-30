@@ -1,0 +1,5 @@
+env,method,n_seeds,env_steps,final_return_mean,final_return_se,frac_seeds_reached_goal,first_success_step_median,hours_per_run
+pointmaze-umaze-rs,sac_utd1,2,30000,138.0,10.333333333333336,1.0,7500.0,0.14997705433103775
+pointmaze-umaze-rs,sac_utd10,2,30000,230.5666666666667,6.499999999999999,1.0,6000.0,0.41130199604564244
+pointmaze-umaze-rs,synther,2,30000,214.16666666666666,10.699999999999989,1.0,6000.0,0.7000041365623474
+pointmaze-umaze-rs,pgr_curiosity,2,30000,226.89999999999998,4.36666666666666,1.0,6000.0,0.6755027092165418

@@ -1,0 +1,1 @@
+{"run": "pointmaze-umaze-dense__pgr_curiosity__s0", "tag": "midpoint", "start": 1795046571.7480671, "end": 1795048900.3374724, "seconds": 2329, "exit_code": 0, "gpu": "L4", "epochs": 30}

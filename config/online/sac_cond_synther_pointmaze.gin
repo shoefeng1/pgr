@@ -1,0 +1,28 @@
+# PGR / SynthER on PointMaze with a compute-reduced diffusion schedule.
+#   PGR (curiosity-guided):  use as is.
+#   SynthER (unguided):      add 'redq_sac.cfg_scale = 0.0'  (sampler then uses only the
+#                            unconditional score; see ElucidatedDiffusion.sample).
+# Set the run length per maze: 'redq_sac.epochs = 30' (UMaze), 50 (Medium), 80 (Large).
+
+include 'config/online/sac_cond_synther_dmc.gin'
+
+redq_sac.epochs = 30
+redq_sac.n_evals_per_epoch = 5
+
+# Paper uses UTD 20. We use 10 for compute; the real-data control (sac_pointmaze.gin) must use the same value.
+redq_sac.utd_ratio = 10
+
+# Smaller diffusion schedule (paper/DMC: retrain every 10k, 100k train steps, 1M samples, 128 sampling steps).
+redq_sac.retrain_diffusion_every = 5000
+redq_sac.num_samples = 100000
+redq_sac.diffusion_buffer_size = 100000
+REDQCondTrainer.train_num_steps = 10000
+CondDiffusionGenerator.num_sample_steps = 32
+ResidualMLPDenoiser.mlp_width = 512
+
+# Relevance: curiosity (ICM), keep the top 25% as the conditioning target.
+redq_sac.cond_top_frac = 0.25
+
+# Save synthetic + real data at every retrain for scripts/diagnose_samples.py.
+redq_sac.dump_samples = True
+redq_sac.print_buffer_stats = False

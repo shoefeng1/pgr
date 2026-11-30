@@ -1,0 +1,1 @@
+{"run": "pointmaze-umaze-dense__sac_utd10__s0", "tag": "midpoint", "start": 1795044845.8909223, "end": 1795046570.6230369, "seconds": 1725, "exit_code": 0, "gpu": "L4", "epochs": 30}
