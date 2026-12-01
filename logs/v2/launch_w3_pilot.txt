@@ -1,0 +1,62 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-LrWUIT0amdSyxVN6PsXt8z
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+│   └── ⚠ Non-preemptible functions are billed at 3.0x the list rate for CPU 
+│       and Memory.
+└── ✓ Created Function finished.
+2 runs requested, 0 already finished, launching 2 (2 GPU, 0 CPU), tag=v2
+   pointmaze-medium-rs pgr_penalized 0
+   pointmaze-medium-rs pgr_filter 0
+[pointmaze-medium-rs__pgr_penalized__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'curiosity_penalized' redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_penalized__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_penalized__s0 --device cuda
+[pointmaze-medium-rs__pgr_filter__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_filter__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_filter__s0 --device cuda
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+Container terminated due to preemption. For more details, see https://modal.com/docs/guide/preemption
+[pointmaze-medium-rs__pgr_penalized__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'curiosity_penalized' redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_penalized__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_penalized__s0 --device cuda
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+OK   pointmaze-medium-rs__pgr_penalized__s0               73.4 min
+OK   pointmaze-medium-rs__pgr_filter__s0                  82.2 min
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+Runner terminated.
+✓ App completed. View run at 
+https://modal.com/apps/<workspace>/main/ap-LrWUIT0amdSyxVN6PsXt8z

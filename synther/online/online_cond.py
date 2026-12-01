@@ -11,7 +11,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 from gymnasium.wrappers import FlattenObservation
-from redq.algos.core import mbpo_epoches, test_agent
+from redq.algos.core import mbpo_epoches
 from redq.utils.bias_utils import log_bias_evaluation
 from redq.utils.logx import EpochLogger
 from redq.utils.run_utils import setup_logger_kwargs
@@ -21,6 +21,7 @@ from synther.diffusion.utils import construct_diffusion_model
 from synther.device import get_device, set_device
 from synther.online.dmc_env import ClipToActionSpace, LegacyStepAPI, make_env
 from synther.online.redq_rlpd_agent import REDQRLPDCondAgent
+from synther.online.relevance import ForwardEnsemble, Relevance
 
 
 @gin.configurable
@@ -70,6 +71,17 @@ def redq_sac(
         n_mc_eval=1000,
         n_mc_cutoff=350,
         reseed_each_epoch=True,
+        # evaluation: for random-start ('-rs') mazes, test from the fixed start cell instead
+        eval_fixed_start=True,
+        # relevance signal for conditioning (synther/online/relevance.py)
+        relevance='curiosity',
+        relevance_penalty=1.0,      # lambda for 'curiosity_penalized'
+        # post-hoc filter: drop this fraction of synthetic transitions with the highest ensemble disagreement
+        filter_frac=0.0,
+        ensemble_size=5,
+        ensemble_steps=2000,
+        # prioritized replay on real data (real-data-only baseline)
+        per=False,
 ):
     # cuda if available, else cpu (override with --device / SYNTHER_DEVICE, see synther/device.py)
     device = get_device()
@@ -84,8 +96,12 @@ def redq_sac(
     logger.save_config(locals())
 
     """set up environment and seeding"""
-    env_fn = lambda: LegacyStepAPI(wrap_gym(make_env(env_name)))
-    env, test_env, bias_eval_env = env_fn(), env_fn(), env_fn()
+    env_fn = lambda name=env_name: LegacyStepAPI(wrap_gym(make_env(name)))
+    # Random starts help exploration during training, but a test episode that starts next to the goal
+    # scores for free. So '-rs' mazes are evaluated from the maze's fixed start cell.
+    test_env_name = env_name[:-len('-rs')] if (eval_fixed_start and env_name.endswith('-rs')) else env_name
+    print(f"Training env: {env_name}   test env: {test_env_name}")
+    env, test_env, bias_eval_env = env_fn(), env_fn(test_env_name), env_fn()
     # seed torch and numpy
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -150,7 +166,9 @@ def redq_sac(
                               alpha, auto_alpha, target_entropy,
                               start_steps, delay_update_steps,
                               utd_ratio, num_Q, num_min, q_target_mode,
-                              policy_update_delay)
+                              policy_update_delay, per=per)
+    assert not (per and not disable_diffusion), "PER is implemented for the real-data-only baseline"
+    need_ensemble = relevance == 'curiosity_penalized' or filter_frac > 0
 
     # set up diffusion model
     diff_dims = obs_dim + act_dim + 1 + obs_dim
@@ -210,7 +228,13 @@ def redq_sac(
                 model_terminals=model_terminals,
             )
             diffusion_trainer.update_normalizer(agent.replay_buffer, device=device)
-            cond_distri = diffusion_trainer.train_from_redq_buffer(agent.replay_buffer, agent.cond_net, top_frac=cond_top_frac,
+            ensemble = None
+            if need_ensemble:
+                ensemble = ForwardEnsemble(obs_dim, act_dim, k=ensemble_size, device=device)
+                ens_loss = ensemble.fit(agent.replay_buffer, steps=ensemble_steps)
+                print(f'Forward ensemble trained ({ensemble_steps} steps), loss {ens_loss:.4f}')
+            relevance_fn = Relevance(relevance, agent, ensemble=ensemble, penalty=relevance_penalty)
+            cond_distri = diffusion_trainer.train_from_redq_buffer(agent.replay_buffer, relevance_fn, top_frac=cond_top_frac,
                                                                    curr_epoch=(t // steps_per_epoch) + 1)
             agent.reset_diffusion_buffer()
 
@@ -218,6 +242,12 @@ def redq_sac(
             generator = CondDiffusionGenerator(env=env, ema_model=diffusion_trainer.ema.ema_model, cond_distri=cond_distri)
             observations, actions, rewards, next_observations, terminals = generator.sample(num_samples=num_samples,
                                                                                             cfg_scale=cfg_scale)
+            syn_disagreement = ensemble.disagreement(observations, actions) if ensemble is not None else None
+            kept = np.ones(len(observations), dtype=bool)
+            if filter_frac > 0:
+                # Post-hoc filter: drop the synthetic transitions the dynamics ensemble is least sure about.
+                kept = syn_disagreement <= np.quantile(syn_disagreement, 1 - filter_frac)
+                print(f'Filter: keeping {kept.sum()} / {len(kept)} synthetic transitions')
 
             if dump_samples:
                 # Snapshot of synthetic vs. real data for offline diagnostics (scripts/diagnose_samples.py).
@@ -233,12 +263,16 @@ def redq_sac(
                     real_next_obs=agent.replay_buffer.obs2_buf[:n_real],
                     real_relevance=cond_distri.irews_buf[:n_real],
                     top_frac_idx=cond_distri.top_frac_indices,
+                    relevance=relevance, filter_frac=filter_frac, kept=kept,
+                    **({} if syn_disagreement is None else dict(syn_disagreement=syn_disagreement)),
                 )
                 print(f'Saved diagnostic samples to {dump_path}')
 
-            print(f'Adding {num_samples} samples to replay buffer.')
-            for o, a, r, o2, term in zip(observations, actions, rewards, next_observations, terminals):
-                agent.diffusion_buffer.store(o, a, r, o2, term)
+            observations, actions, rewards = observations[kept], actions[kept], rewards[kept]
+            next_observations, terminals = next_observations[kept], terminals[kept]
+            print(f'Adding {len(observations)} samples to replay buffer.')
+            for o_, a_, r_, o2_, term in zip(observations, actions, rewards, next_observations, terminals):
+                agent.diffusion_buffer.store(o_, a_, r_, o2_, term)
 
             if print_buffer_stats:
                 ptr_location = agent.replay_buffer.ptr
@@ -265,7 +299,7 @@ def redq_sac(
             epoch = t // steps_per_epoch
 
             # Test the performance of the deterministic version of the agent.
-            returns = test_agent(agent, test_env, max_ep_len, logger, n_evals_per_epoch)  # add logging here
+            evaluate(agent, test_env, max_ep_len, logger, n_evals_per_epoch)
             if evaluate_bias:
                 log_bias_evaluation(bias_eval_env, agent, logger, max_ep_len, alpha, gamma, n_mc_eval, n_mc_cutoff)
 
@@ -282,6 +316,7 @@ def redq_sac(
             logger.log_tabular('EpLen', average_only=True)
             logger.log_tabular('TestEpRet', with_min_and_max=True)
             logger.log_tabular('TestEpLen', average_only=True)
+            logger.log_tabular('TestSuccess', average_only=True)
             logger.log_tabular('LossCond', with_min_and_max=True)
             logger.log_tabular('Q1Vals', with_min_and_max=True)
             logger.log_tabular('LossQ1', average_only=True)
@@ -304,6 +339,19 @@ def redq_sac(
 
             # flush logged information to disk
             sys.stdout.flush()
+
+def evaluate(agent, test_env, max_ep_len, logger, n_eval):
+    """REDQ's test_agent plus a success flag per episode: 1 if any step reports info['success']
+    (PointMaze: within 0.45 of the goal), else 0. Envs without that key log 0."""
+    for _ in range(n_eval):
+        o, d, ep_ret, ep_len, success = test_env.reset(), False, 0.0, 0, False
+        while not (d or ep_len == max_ep_len):
+            o, r, d, info = test_env.step(agent.get_test_action(o))
+            ep_ret += r
+            ep_len += 1
+            success = success or bool(info.get('success', False))
+        logger.store(TestEpRet=ep_ret, TestEpLen=ep_len, TestSuccess=float(success))
+
 
 def wrap_gym(env: gym.Env, rescale_actions: bool = True) -> gym.Env:
     if rescale_actions:

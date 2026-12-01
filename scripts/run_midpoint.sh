@@ -11,7 +11,8 @@
 #
 # Env vars:
 #   ENVS     space-separated env ids (default: pointmaze-umaze)
-#   METHODS  any of: sac_utd1 sac_utd10 synther pgr_curiosity (default: all four)
+#   METHODS  any of: sac_utd1 sac_utd10 per_utd10 synther pgr_curiosity pgr_td pgr_reward pgr_penalized pgr_filter
+#            (default: the first four mid-point methods; same definitions as modal_sweep.py)
 #   SEEDS    default "0 1 2"
 #   PARALLEL runs at once (default 2; on one GPU, 2-4 usually fits)
 #   DEVICE   cpu | cuda | mps (default: auto)
@@ -57,7 +58,12 @@ method_args() {
     sac_utd1)      echo "--gin_config_files config/online/sac_pointmaze.gin --gin_params 'redq_sac.utd_ratio = 1'" ;;
     sac_utd10)     echo "--gin_config_files config/online/sac_pointmaze.gin --gin_params 'redq_sac.utd_ratio = 10'" ;;
     synther)       echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params 'redq_sac.cfg_scale = 0.0'" ;;
+    per_utd10)     echo "--gin_config_files config/online/sac_pointmaze.gin --gin_params 'redq_sac.utd_ratio = 10' 'redq_sac.per = True'" ;;
     pgr_curiosity) echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params" ;;
+    pgr_td)        echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params \"redq_sac.relevance = 'td_error'\"" ;;
+    pgr_reward)    echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params \"redq_sac.relevance = 'reward'\"" ;;
+    pgr_penalized) echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params \"redq_sac.relevance = 'curiosity_penalized'\"" ;;
+    pgr_filter)    echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params 'redq_sac.filter_frac = 0.2'" ;;
     *) echo "Unknown method: $1" >&2; exit 1 ;;
   esac
 }
@@ -78,6 +84,7 @@ for env in $ENVS; do
       cat > "${JOB_DIR}/${run}.sh" <<EOF
 #!/usr/bin/env bash
 mkdir -p "${results}"
+sleep \$((RANDOM % 30))   # stagger starts: Gymnasium-Robotics names its temp maze XML by timestamp
 start=\$(date +%s)
 echo "[\$(date '+%F %T')] start ${run}"
 ${cmd} > "${log}" 2>&1

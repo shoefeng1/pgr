@@ -4,6 +4,7 @@ from redq.algos.core import (ReplayBuffer,
                              soft_update_model1_with_model2)
 from redq.algos.redq_sac import REDQSACAgent
 from synther.online.conditional_nets import Curiosity
+from synther.online.per import PrioritizedIndex
 from torch import Tensor
 from tqdm import trange
 
@@ -14,8 +15,12 @@ def combine_two_tensors(tensor1, tensor2):
 
 class REDQRLPDCondAgent(REDQSACAgent):
 
-    def __init__(self, cond_hidden_size, diffusion_buffer_size=int(1e6), diffusion_sample_ratio=0.5, *args, **kwargs):
+    def __init__(self, cond_hidden_size, diffusion_buffer_size=int(1e6), diffusion_sample_ratio=0.5, *args,
+                 per=False, per_alpha=0.6, per_beta0=0.4, per_beta_steps=100_000, **kwargs):
         super().__init__(*args, **kwargs)
+        # Prioritized replay on the real buffer (TD-error priorities). Only for the real-data-only baseline.
+        self.per = PrioritizedIndex(self.replay_buffer.max_size, per_alpha, per_beta0, per_beta_steps) if per else None
+        self._per_batch = None   # (idxs, weights) of the last PER batch
         self.diffusion_buffer = ReplayBuffer(obs_dim=self.obs_dim, act_dim=self.act_dim, size=diffusion_buffer_size)
         self.diffusion_sample_ratio = diffusion_sample_ratio
 
@@ -24,6 +29,11 @@ class REDQRLPDCondAgent(REDQSACAgent):
                                     output_size=self.act_dim).to(self.device)
         self.cond_optimizer = torch.optim.Adam(self.cond_net.parameters(), lr=self.lr)
     
+    def store_data(self, o, a, r, o2, d):
+        if self.per is not None:
+            self.per.add(self.replay_buffer.ptr)
+        super().store_data(o, a, r, o2, d)
+
     def get_current_num_data(self):
         # used to determine whether we should get action from policy or take random starting actions
         return self.replay_buffer.size
@@ -57,7 +67,13 @@ class REDQRLPDCondAgent(REDQSACAgent):
                 q_prediction_list.append(q_prediction)
             q_prediction_cat = torch.cat(q_prediction_list, dim=1)
             y_q = y_q.expand((-1, self.num_Q)) if y_q.shape[1] == 1 else y_q
-            q_loss_all = self.mse_criterion(q_prediction_cat, y_q) * self.num_Q
+            if self._per_batch is not None:
+                per_idxs, per_w = self._per_batch
+                w = torch.as_tensor(per_w, device=self.device)[:, None]
+                q_loss_all = (w * (q_prediction_cat - y_q) ** 2).mean() * self.num_Q
+                self.per.update(per_idxs, (y_q - q_prediction_cat).abs().mean(1).detach().cpu().numpy())
+            else:
+                q_loss_all = self.mse_criterion(q_prediction_cat, y_q) * self.num_Q
 
             for q_i in range(self.num_Q):
                 self.q_optimizer_list[q_i].zero_grad()
@@ -129,6 +145,13 @@ class REDQRLPDCondAgent(REDQSACAgent):
             logger.store(LossCond=0, LossPi=0, LossQ1=0, LossAlpha=0, Q1Vals=0, Alpha=0, LogPi=0, PreTanh=0)
 
     def sample_data(self, batch_size):
+        self._per_batch = None
+        if self.per is not None:
+            idxs, weights = self.per.sample(batch_size, self.replay_buffer.size)
+            self._per_batch = (idxs, weights)
+            b = self.replay_buffer.sample_batch(idxs=idxs)
+            t = lambda x: Tensor(x).to(self.device)
+            return t(b['obs1']), t(b['obs2']), t(b['acts']), t(b['rews']).unsqueeze(1), t(b['done']).unsqueeze(1)
         diffusion_batch_size = int(batch_size * self.diffusion_sample_ratio)
         online_batch_size = int(batch_size - diffusion_batch_size)
         # Sample from the diffusion buffer

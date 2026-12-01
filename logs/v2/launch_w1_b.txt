@@ -1,0 +1,24 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-TxPSOiCpT7REwA1unRNivh
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+│   └── ⚠ Non-preemptible functions are billed at 3.0x the list rate for CPU 
+│       and Memory.
+└── ✓ Created Function finished.
+3 runs requested, 0 already finished, launching 3 (0 GPU, 3 CPU), tag=v2
+   pointmaze-medium-rs sac_utd10 2
+   pointmaze-medium-rs sac_utd10 3
+   pointmaze-medium-rs sac_utd10 4
+[pointmaze-medium-rs__sac_utd10__s2] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 2 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s2 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s2 --device cpu
+[pointmaze-medium-rs__sac_utd10__s3] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 3 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s3 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s3 --device cpu
+[pointmaze-medium-rs__sac_utd10__s4] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 4 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s4 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s4 --device cpu
+OK   pointmaze-medium-rs__sac_utd10__s2                   58.7 min
+OK   pointmaze-medium-rs__sac_utd10__s3                   37.7 min
+OK   pointmaze-medium-rs__sac_utd10__s4                   70.9 min
+✓ App completed. View run at 
+https://modal.com/apps/<workspace>/main/ap-TxPSOiCpT7REwA1unRNivh

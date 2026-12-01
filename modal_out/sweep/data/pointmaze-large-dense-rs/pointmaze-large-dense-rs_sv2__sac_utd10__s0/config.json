@@ -1,0 +1,74 @@
+{
+    "alpha":	0.2,
+    "auto_alpha":	true,
+    "batch_size":	256,
+    "cfg_dropout":	0.25,
+    "cfg_scale":	1.0,
+    "cond_hidden_size":	128,
+    "cond_top_frac":	0.05,
+    "delay_update_steps":	"auto",
+    "device":	"cpu",
+    "diffusion_buffer_size":	1000000,
+    "diffusion_sample_ratio":	0.5,
+    "diffusion_start":	0,
+    "disable_diffusion":	true,
+    "dump_samples":	false,
+    "ensemble_size":	5,
+    "ensemble_steps":	2000,
+    "env_name":	"pointmaze-large-dense-rs",
+    "epochs":	80,
+    "eval_fixed_start":	true,
+    "evaluate_bias":	false,
+    "exp_name":	"pointmaze-large-dense-rs",
+    "filter_frac":	0.0,
+    "gamma":	0.99,
+    "hidden_sizes":	[
+        256,
+        256
+    ],
+    "logger":	{
+        "<redq.utils.logx.EpochLogger object at 0x2b975ade46d0>":	{
+            "epoch_dict":	{},
+            "exp_name":	"pointmaze-large-dense-rs",
+            "first_row":	true,
+            "log_current_row":	{},
+            "log_headers":	[],
+            "output_dir":	"/root/pgr/synther/REDQ/data/pointmaze-large-dense-rs/pointmaze-large-dense-rs_sv2__sac_utd10__s0",
+            "output_file":	{
+                "<_io.TextIOWrapper name='/root/pgr/synther/REDQ/data/pointmaze-large-dense-rs/pointmaze-large-dense-rs_sv2__sac_utd10__s0/progress.txt' mode='w' encoding='UTF-8'>":	{
+                    "mode":	"w"
+                }
+            }
+        }
+    },
+    "logger_kwargs":	{
+        "exp_name":	"pointmaze-large-dense-rs",
+        "output_dir":	"/root/pgr/synther/REDQ/data/pointmaze-large-dense-rs/pointmaze-large-dense-rs_sv2__sac_utd10__s0"
+    },
+    "lr":	0.0003,
+    "max_ep_len":	1000,
+    "model_terminals":	false,
+    "n_evals_per_epoch":	5,
+    "n_mc_cutoff":	350,
+    "n_mc_eval":	1000,
+    "num_Q":	2,
+    "num_min":	2,
+    "num_samples":	100000,
+    "per":	false,
+    "policy_update_delay":	20,
+    "polyak":	0.995,
+    "print_buffer_stats":	true,
+    "q_target_mode":	"min",
+    "relevance":	"curiosity",
+    "relevance_penalty":	1.0,
+    "replay_size":	1000000,
+    "reseed_each_epoch":	true,
+    "retrain_diffusion_every":	10000,
+    "seed":	0,
+    "skip_reward_norm":	true,
+    "start_steps":	5000,
+    "steps_per_epoch":	1000,
+    "target_entropy":	"auto",
+    "total_steps":	80001,
+    "utd_ratio":	10
+}

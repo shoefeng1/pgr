@@ -539,11 +539,11 @@ class REDQCondTrainer(Trainer):
         
         return irews_buf, top_frac_indices
 
-    def train_from_redq_buffer(self, buffer: ReplayBuffer, cond_net, top_frac, 
+    def train_from_redq_buffer(self, buffer: ReplayBuffer, relevance_fn, top_frac,
                                curr_epoch: int,
                                num_steps: Optional[int] = None):
-        cond_net.eval()
-        cond_distri = CondDistri(cond_net, self.batch_size, buffer, top_frac)
+        # relevance_fn(obs, next_obs, act, rew, done) -> (n,) scores; see synther/online/relevance.py
+        cond_distri = CondDistri(relevance_fn, self.batch_size, buffer, top_frac)
         self.update_cond_normalizer(cond_distri, device=self.accelerator.device)
 
         num_steps = num_steps or self.train_num_steps
@@ -571,7 +571,7 @@ class REDQCondTrainer(Trainer):
         return cond_distri
     
     def update_cond_normalizer(self, cond_distri, device=None):
-        data = cond_distri.irews_buf[:, None]
+        data = cond_distri.irews_buf[:cond_distri.buffer.size, None]   # filled part only
         data = torch.from_numpy(data).float()
         self.model.cond_normalizer.reset(data)
         self.ema.ema_model.cond_normalizer.reset(data)
@@ -591,24 +591,16 @@ class REDQCondTrainer(Trainer):
 
 
 class CondDistri(object):
-    def __init__(self, cond_net, train_batch_size, buffer, top_frac):
+    def __init__(self, relevance_fn, train_batch_size, buffer, top_frac):
+        """Score every real transition with relevance_fn; sampling conditions on the top `top_frac`."""
         self.top_frac = top_frac
         self.buffer = buffer
-
-        # Iterate over buffer and generate the conditional generation signal
+        n = buffer.size
         self.irews_buf = np.zeros_like(buffer.rews_buf)
-        # Use some large batch size
-        for i in range(0, buffer.size, train_batch_size):
-            idxs = np.arange(i, min(i + train_batch_size, buffer.size))
-            obs = self.buffer.obs1_buf[idxs]
-            next_obs = self.buffer.obs2_buf[idxs]
-            actions = self.buffer.acts_buf[idxs]
-            rewards = self.buffer.rews_buf[idxs][:, None]
-            done = self.buffer.done_buf[idxs][:, None]
-            with torch.no_grad():
-                self.irews_buf[idxs] = cond_net.compute_reward(obs, next_obs, actions, rewards, done).squeeze().cpu().numpy()
-        
-        self.top_frac_indices = np.argsort(self.irews_buf, axis=0)[-int(top_frac * buffer.size):]
+        self.irews_buf[:n] = relevance_fn(buffer.obs1_buf[:n], buffer.obs2_buf[:n], buffer.acts_buf[:n],
+                                          buffer.rews_buf[:n], buffer.done_buf[:n])
+        # Only the filled part of the buffer counts (the rest is zeros).
+        self.top_frac_indices = np.argsort(self.irews_buf[:n], axis=0)[-max(1, int(top_frac * n)):]
 
     def sample_batch(self, batch_size=32, idxs=None):
         """
@@ -628,7 +620,7 @@ class CondDistri(object):
 
     def sample_uncond(self, batch_size):
         # Sample batch_size randomly from self.irews
-        return self.irews_buf[np.random.choice(self.irews_buf.shape[0], batch_size, replace=True), None]
+        return self.irews_buf[np.random.choice(self.buffer.size, batch_size, replace=True), None]
     
     def sample_cond(self, batch_size):
         # Sample from top_frac highest values of self.irews

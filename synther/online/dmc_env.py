@@ -91,7 +91,7 @@ class DMCEnv(gym.Env):
 def make_env(env_name: str) -> gym.Env:
     """`cheetah-run-v0` -> DMCEnv('cheetah', 'run'); `pointmaze-*` -> fixed-goal PointMaze
     (see maze_env.py); anything else -> gymnasium.make."""
-    from pgr.synther.online.maze_env_old import is_pointmaze, make_pointmaze
+    from synther.online.maze_env import is_pointmaze, make_pointmaze
 
     if is_pointmaze(env_name):
         return make_pointmaze(env_name)

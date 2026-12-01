@@ -1,0 +1,16 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-exYiHr0t0JBysYAyf36deh
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+│   └── ⚠ Non-preemptible functions are billed at 3.0x the list rate for CPU 
+│       and Memory.
+├── ✓ Created Function finished.
+└── ✓ Created Function orchestrate.
+1 runs handed to orchestrator (call fc-01M8QMCRC1GEB7EXHZF8B9FKF4), tag=orchtest. Its report is written to logs/orchtest/orchestrator_<time>.txt on the volume.
+1 requested, 0 already finished, launching 1
+[pointmaze-umaze-rs__sac_utd1__s97] python synther/online/online_cond.py --env pointmaze-umaze-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 1 redq_sac.seed = 97 redq_sac.epochs = 8 --log_dir orchtest__sac_utd1__s97 --results_folder /tmp/results/orchtest/pointmaze-umaze-rs/sac_utd1__s97 --device cpu

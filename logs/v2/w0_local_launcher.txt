@@ -1,0 +1,18 @@
+Running 12 job(s), 4 at a time. Logs in logs/v2/
+[2026-11-30 17:13:48] start pointmaze-large-dense-rs__sac_utd10__s0
+[2026-11-30 17:13:55] start pointmaze-large-dense-rs__sac_utd10__s1
+[2026-11-30 17:13:55] start pointmaze-large-rs__sac_utd10__s1
+[2026-11-30 17:14:00] start pointmaze-large-rs__sac_utd10__s0
+[2026-11-30 18:32:20] FAIL  pointmaze-large-rs__sac_utd10__s1 (exit 127) -> see logs/v2/pointmaze-large-rs__sac_utd10__s1.log
+[2026-11-30 18:32:20] FAIL  pointmaze-large-dense-rs__sac_utd10__s0 (exit 127) -> see logs/v2/pointmaze-large-dense-rs__sac_utd10__s0.log
+[2026-11-30 18:32:20] FAIL  pointmaze-large-dense-rs__sac_utd10__s1 (exit 127) -> see logs/v2/pointmaze-large-dense-rs__sac_utd10__s1.log
+skipped locally (moved to Modal): pointmaze-medium-dense-rs__sac_utd10__s0
+skipped locally (moved to Modal): pointmaze-medium-dense-rs__sac_utd10__s1
+skipped locally (moved to Modal): pointmaze-medium-rs__sac_utd10__s0
+[2026-11-30 18:32:20] FAIL  pointmaze-large-rs__sac_utd10__s0 (exit 127) -> see logs/v2/pointmaze-large-rs__sac_utd10__s0.log
+skipped locally (moved to Modal): pointmaze-medium-rs__sac_utd10__s1
+skipped locally (moved to Modal): pointmaze-umaze-dense-rs__sac_utd10__s0
+skipped locally (moved to Modal): pointmaze-umaze-dense-rs__sac_utd10__s1
+skipped locally (moved to Modal): pointmaze-umaze-rs__sac_utd10__s0
+skipped locally (moved to Modal): pointmaze-umaze-rs__sac_utd10__s1
+All jobs finished. Timing in logs/v2/timing.csv

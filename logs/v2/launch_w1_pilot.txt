@@ -1,0 +1,61 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-uQWgFhqFoRF2cV76Md3ih9
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+└── ✓ Created Function finished.
+7 runs requested, 0 already finished, launching 7 (4 GPU, 3 CPU), tag=v2
+   pointmaze-medium-rs sac_utd1 0
+   pointmaze-medium-rs sac_utd10 0
+   pointmaze-medium-rs per_utd10 0
+   pointmaze-medium-rs synther 0
+   pointmaze-medium-rs pgr_curiosity 0
+   pointmaze-medium-rs pgr_td 0
+   pointmaze-medium-rs pgr_reward 0
+[pointmaze-medium-rs__sac_utd1__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 1 redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__sac_utd1__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd1__s0 --device cpu
+[pointmaze-medium-rs__per_utd10__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.per = True redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__per_utd10__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/per_utd10__s0 --device cpu[pointmaze-medium-rs__sac_utd10__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s0 --device cpu
+
+Container terminated due to preemption. Your Function will be restarted with the same input. For more details, see https://modal.com/docs/guide/preemption
+[pointmaze-medium-rs__synther__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.cfg_scale = 0.0 redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__synther__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/synther__s0 --device cuda
+[pointmaze-medium-rs__sac_utd10__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s0 --device cpu
+[pointmaze-medium-rs__pgr_curiosity__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_curiosity__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_curiosity__s0 --device cuda
+[pointmaze-medium-rs__pgr_td__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'td_error' redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_td__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_td__s0 --device cuda
+[pointmaze-medium-rs__pgr_reward__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'reward' redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_reward__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_reward__s0 --device cuda
+Container terminated due to preemption. Your Function will be restarted with the same input. For more details, see https://modal.com/docs/guide/preemption
+[pointmaze-medium-rs__sac_utd10__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s0 --device cpu
+OK   pointmaze-medium-rs__sac_utd1__s0                    28.6 min
+OK   pointmaze-medium-rs__sac_utd10__s0                   61.0 min
+FAIL pointmaze-medium-rs__per_utd10__s0                   75.6 min
+ment_exception_message_and_reraise(e, err_str)
+  File "/usr/local/lib/python3.11/site-packages/gin/utils.py", line 41, in augment_exception_message_and_reraise
+    raise proxy.with_traceback(exception.__traceback__) from None
+  File "/usr/local/lib/python3.11/site-packages/gin/config.py", line 1582, in gin_wrapper
+    return fn(*new_args, **new_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/pgr/synther/online/online_cond.py", line 202, in redq_sac
+    agent.train(logger)
+  File "/root/pgr/synther/online/redq_rlpd_agent.py", line 60, in train
+    obs_tensor, obs_next_tensor, acts_tensor, rews_tensor, done_tensor = self.sample_data(self.batch_size)
+                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/pgr/synther/online/redq_rlpd_agent.py", line 150, in sample_data
+    idxs, weights = self.per.sample(batch_size, self.replay_buffer.size)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/pgr/synther/online/per.py", line 52, in sample
+    idxs = np.clip(self.tree.find(np.minimum(values, total - 1e-9)), 0, size - 1)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/pgr/synther/online/per.py", line 32, in find
+    go_right = values > self.tree[left]
+                        ~~~~~~~~~^^^^^^
+IndexError: index 2000634 is out of bounds for axis 0 with size 2000000
+  In call to configurable 'redq_sac' (<function redq_sac at 0x2b8a23ebdf80>)
+
+OK   pointmaze-medium-rs__synther__s0                     72.5 min
+OK   pointmaze-medium-rs__pgr_curiosity__s0               50.4 min
+OK   pointmaze-medium-rs__pgr_td__s0                      52.2 min
+OK   pointmaze-medium-rs__pgr_reward__s0                  73.0 min
+✓ App completed. View run at 
+https://modal.com/apps/<workspace>/main/ap-uQWgFhqFoRF2cV76Md3ih9

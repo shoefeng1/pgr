@@ -18,6 +18,12 @@ Metrics (synthetic transitions unless noted; obs = [x, y, vx, vy]):
                     radius (0.45), i.e. a hallucinated goal reward. Real data has ~0 here by definition.
   syn_cell_cov      fraction of the maze's free cells that synthetic next states land in.
   real_cell_cov     the same for the real buffer.
+  dyn_err_xy        mean |Δ(x, y)| between the generated next state and the TRUE next state: the MuJoCo point is set
+                    to the generated (s, a) and stepped once. Needs MuJoCo; skipped with --no_dynamics.
+  dyn_err_rel       dyn_err_xy divided by the median real one-step |Δ(x, y)| (≈ 0.01): error in units of a step.
+  dyn_bad_pct       % of synthetic transitions with dyn_err_xy > 0.1 (a tenth of a maze cell, ~10 steps).
+  dis_err_spearman  Spearman correlation between ensemble disagreement and dyn_err_xy (runs that saved it,
+                    i.e. pgr_filter / pgr_penalized): does the uncertainty signal find the bad transitions?
 Only the sparse mazes have a meaningful reward metric; for -dense envs the reward columns are left blank.
 """
 import argparse
@@ -36,11 +42,15 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from pgr.synther.online.maze_env_old import GOAL_RADIUS, MAZES, goal_xy, in_wall, parse_name, wall_mask, xy_to_cell  # noqa: E402
+from synther.online.maze_env import GOAL_RADIUS, MAZES, goal_xy, in_wall, parse_name, wall_mask, xy_to_cell  # noqa: E402
 
-METHOD_LABELS = {"synther": "SynthER (unguided)", "pgr_curiosity": "PGR (curiosity)"}
-METHOD_COLORS = {"synther": "#1baf7a", "pgr_curiosity": "#eda100"}
-METHOD_LS = {"synther": "-.", "pgr_curiosity": ":"}
+METHOD_LABELS = {"synther": "SynthER (unguided)", "pgr_curiosity": "PGR (curiosity)", "pgr_td": "PGR (TD error)",
+                 "pgr_reward": "PGR (reward)", "pgr_filter": "PGR + ensemble filter",
+                 "pgr_penalized": "PGR (curiosity − λ·disagreement)"}
+# Same method -> color mapping as scripts/analyze.py
+METHOD_COLORS = {"pgr_curiosity": "#f47230", "synther": "#00b894", "pgr_reward": "#f2a600", "pgr_td": "#ee7fac",
+                 "pgr_filter": "#6a4ce2", "pgr_penalized": "#ec4647"}
+METHOD_LS = {}
 BLUES = LinearSegmentedColormap.from_list(
     "blues", ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"])
 TEXT, GRID, WALL = "#3b3b38", "#e4e3de", "#8a8983"
@@ -103,6 +113,34 @@ def metrics(d, env):
             real_reward_pct=100 * (rr > 0.5).mean(),
             false_reward_pct=100 * (rewarded & ~at_goal).mean(),
         )
+    return row
+
+
+_SIM = {}
+
+
+def dynamics_error(d, env, n=2000, seed=0):
+    """|generated s'(x, y) - true s'(x, y)| for n random synthetic transitions (true s' from the simulator)."""
+    from synther.online.maze_env import make_pointmaze
+    base = env[:-3] if env.endswith("-rs") else env
+    if base not in _SIM:
+        e = make_pointmaze(base)
+        e.reset(seed=0)
+        _SIM[base] = e.unwrapped.point_env
+    pe = _SIM[base]
+    s, a, s2 = d["syn_obs"], d["syn_act"], d["syn_next_obs"]
+    idx = np.random.default_rng(seed).choice(len(s), size=min(n, len(s)), replace=False)
+    err = np.empty(len(idx))
+    for k, i in enumerate(idx):
+        pe.set_state(s[i, :2].astype(np.float64), s[i, 2:4].astype(np.float64))
+        true_next, *_ = pe.step(np.clip(a[i], -1, 1))
+        err[k] = np.linalg.norm(true_next[:2] - s2[i, :2])
+    step = np.median(np.linalg.norm(d["real_next_obs"][:, :2] - d["real_obs"][:, :2], axis=1))
+    row = dict(dyn_err_xy=float(err.mean()), dyn_err_rel=float(err.mean() / max(step, 1e-8)),
+               dyn_bad_pct=float(100 * (err > 0.1).mean()), dis_err_spearman=np.nan)
+    if "syn_disagreement" in d.files:
+        from scipy.stats import spearmanr
+        row["dis_err_spearman"] = float(spearmanr(d["syn_disagreement"][idx], err).correlation)
     return row
 
 
@@ -171,7 +209,9 @@ def over_time_figure(rows, out):
     envs = sorted({r["env"] for r in rows})
     panels = [("wall_pct", "synthetic next states in walls (%)"),
               ("false_reward_pct", "hallucinated goal rewards (%)")]
-    fig, axes = plt.subplots(len(envs), 2, figsize=(8.4, 3.0 * len(envs)), squeeze=False)
+    if "dyn_err_xy" in rows[0]:
+        panels.append(("dyn_err_xy", "dynamics error |Δxy| vs. simulator"))
+    fig, axes = plt.subplots(len(envs), len(panels), figsize=(4.2 * len(panels), 3.0 * len(envs)), squeeze=False)
     for env, ax_row in zip(envs, axes):
         for (key, ylabel), ax in zip(panels, ax_row):
             by_method = defaultdict(lambda: defaultdict(list))
@@ -203,10 +243,13 @@ def over_time_figure(rows, out):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")   # Windows consoles default to cp1252
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="midpoint")
     ap.add_argument("--results_root", default="results")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--no_dynamics", action="store_true", help="skip the simulator-based dynamics error")
+    ap.add_argument("--last_only", action="store_true", help="only the last dump of each run (faster)")
     args = ap.parse_args()
     out = args.out or os.path.join("figures", args.tag)
     os.makedirs(out, exist_ok=True)
@@ -215,11 +258,20 @@ def main():
     if not dumps:
         raise SystemExit(f"No samples_t*.npz under {args.results_root}/{args.tag}/ (was redq_sac.dump_samples = True?)")
 
+    if args.last_only:
+        last = {}
+        for x in dumps:
+            k = (x["env"], x["method"], x["seed"])
+            if k not in last or x["t"] > last[k]["t"]:
+                last[k] = x
+        dumps = sorted(last.values(), key=lambda d: (d["env"], d["method"], d["seed"], d["t"]))
+
     rows = []
     for info in dumps:
         d = np.load(info["path"])
+        dyn = ({} if args.no_dynamics else dynamics_error(d, info["env"]))
         rows.append(dict(env=info["env"], method=info["method"], seed=info["seed"], t=info["t"],
-                         **metrics(d, info["env"])))
+                         **metrics(d, info["env"]), **dyn))
 
     keys = list(rows[0].keys())
     with open(os.path.join(out, "diagnostics.csv"), "w", newline="") as f:
@@ -232,19 +284,23 @@ def main():
     for r in rows:
         agg[(r["env"], r["method"], r["t"])].append(r)
     cols = ["wall_pct", "teleport_pct", "syn_reward_pct", "real_reward_pct", "false_reward_pct",
-            "syn_cell_cov", "real_cell_cov"]
+            "syn_cell_cov", "real_cell_cov", "dyn_err_xy", "dyn_err_rel", "dyn_bad_pct", "dis_err_spearman"]
+    cols = [c for c in cols if c in keys]
 
     def f(v):
         return "–" if np.isnan(v) else f"{v:.2f}"
 
-    lines = ["| Env | Method | Step | Seeds | In walls % | Teleport % | Syn reward % | Real reward % | "
-             "False reward % | Syn cell cov | Real cell cov |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    names = dict(wall_pct="In walls %", teleport_pct="Teleport %", syn_reward_pct="Syn reward %",
+                 real_reward_pct="Real reward %", false_reward_pct="False reward %", syn_cell_cov="Syn cell cov",
+                 real_cell_cov="Real cell cov", dyn_err_xy="Dyn err (xy)", dyn_err_rel="Dyn err / step", dyn_bad_pct="Dyn err > 0.1 %",
+                 dis_err_spearman="ρ(disagreement, err)")
+    lines = ["| Env | Method | Step | Seeds | " + " | ".join(names[c] for c in cols) + " |",
+             "|" + "---|" * (4 + len(cols))]
     for (env, method, t), rs in sorted(agg.items()):
         vals = [np.mean([r[c] for r in rs]) for c in cols]
         lines.append(f"| {env} | {METHOD_LABELS.get(method, method)} | {t:,} | {len(rs)} | " +
                      " | ".join(f(v) for v in vals) + " |")
-    with open(os.path.join(out, "diagnostics.md"), "w") as fh:
+    with open(os.path.join(out, "diagnostics.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     print("\n".join(lines))
 

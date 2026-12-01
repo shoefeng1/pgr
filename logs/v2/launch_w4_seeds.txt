@@ -1,0 +1,559 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-119sWtud4nyU7gh8PwcXBB
+Building image im-vGvAcmAmmgeAooFqbgbCtf
+
+=> Step 0: FROM base
+
+=> Step 1: COPY . /
+Saving image...
+Image saved, took 2.35s
+
+Built image im-vGvAcmAmmgeAooFqbgbCtf in 15.34s
+
+
+Building image im-Zvcq32gu1rh2rlBv77fyX6
+
+=> Step 0: FROM base
+
+=> Step 1: RUN cd /root/pgr && pip install -e . gymnasium-robotics
+Looking in indexes: http://pypi-mirror.modal.local:5555/simple
+Obtaining file:///root/pgr
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Collecting gymnasium-robotics
+  Downloading gymnasium_robotics-1.4.2-py3-none-any.whl.metadata (8.9 kB)
+Collecting torch>=2.2 (from pgr==0.1.0)
+  Downloading torch-2.15.0-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (36 kB)
+Collecting numpy (from pgr==0.1.0)
+  Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (6.6 kB)
+Collecting gymnasium>=1.0 (from pgr==0.1.0)
+  Downloading gymnasium-1.4.0-py3-none-any.whl.metadata (9.0 kB)
+Collecting mujoco>=3.1 (from pgr==0.1.0)
+  Downloading mujoco-4.0.1-py3-none-any.whl.metadata (232 kB)
+Collecting dm_control>=1.0.20 (from pgr==0.1.0)
+  Downloading dm_control-1.0.52-py3-none-any.whl.metadata (1.5 kB)
+Collecting accelerate>=1.0 (from pgr==0.1.0)
+  Downloading accelerate-1.16.0-py3-none-any.whl.metadata (19 kB)
+Collecting einops (from pgr==0.1.0)
+  Downloading einops-0.8.2-py3-none-any.whl.metadata (13 kB)
+Collecting ema-pytorch (from pgr==0.1.0)
+  Downloading ema_pytorch-0.8.3-py3-none-any.whl.metadata (8.0 kB)
+Collecting gin-config (from pgr==0.1.0)
+  Downloading gin_config-0.5.0-py3-none-any.whl.metadata (2.9 kB)
+Collecting joblib (from pgr==0.1.0)
+  Downloading joblib-1.6.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting tqdm (from pgr==0.1.0)
+  Downloading tqdm-4.70.1-py3-none-any.whl.metadata (57 kB)
+Collecting PettingZoo>=1.23.0 (from gymnasium-robotics)
+  Downloading pettingzoo-1.28.0-py3-none-any.whl.metadata (8.5 kB)
+Collecting Jinja2>=3.0.3 (from gymnasium-robotics)
+  Downloading jinja2-3.1.6-py3-none-any.whl.metadata (2.9 kB)
+Collecting imageio (from gymnasium-robotics)
+  Downloading imageio-2.38.2-py3-none-any.whl.metadata (9.7 kB)
+Requirement already satisfied: setuptools in /usr/local/lib/python3.11/site-packages (from gymnasium-robotics) (79.0.1)
+Requirement already satisfied: packaging in /usr/local/lib/python3.11/site-packages (from gymnasium-robotics) (26.3)
+Collecting psutil (from accelerate>=1.0->pgr==0.1.0)
+  Downloading psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl.metadata (22 kB)
+Collecting pyyaml (from accelerate>=1.0->pgr==0.1.0)
+  Downloading pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)
+Collecting huggingface_hub>=0.21.0 (from accelerate>=1.0->pgr==0.1.0)
+  Downloading huggingface_hub-2.5.0-py3-none-any.whl.metadata (16 kB)
+Collecting safetensors>=0.4.3 (from accelerate>=1.0->pgr==0.1.0)
+  Downloading safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.2 kB)
+Collecting absl-py>=0.7.0 (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading absl_py-2.5.1-py3-none-any.whl.metadata (3.3 kB)
+Collecting dm-env (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading dm_env-2.0-py3-none-any.whl.metadata (1.2 kB)
+Collecting dm-tree!=0.1.2 (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading dm_tree-0.1.10-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (2.6 kB)
+Collecting glfw (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading glfw-2.11.0-py2.py3-none-manylinux_2_28_x86_64.whl.metadata (5.5 kB)
+Collecting labmaze (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading labmaze-1.0.6-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (278 bytes)
+Collecting lxml (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading lxml-6.2.1-cp311-cp311-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl.metadata (4.6 kB)
+Collecting protobuf>=3.19.4 (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl.metadata (595 bytes)
+Collecting pyopengl>=3.1.4 (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading pyopengl-3.1.10-py3-none-any.whl.metadata (3.3 kB)
+Collecting pyparsing>=3.0.0 (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading pyparsing-3.3.3-py3-none-any.whl.metadata (5.9 kB)
+Collecting requests (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting scipy (from dm_control>=1.0.20->pgr==0.1.0)
+  Downloading scipy-1.17.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (62 kB)
+Collecting attrs>=18.2.0 (from dm-tree!=0.1.2->dm_control>=1.0.20->pgr==0.1.0)
+  Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+Collecting wrapt>=1.11.2 (from dm-tree!=0.1.2->dm_control>=1.0.20->pgr==0.1.0)
+  Downloading wrapt-2.5.2-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (7.6 kB)
+Collecting cloudpickle>=1.2.0 (from gymnasium>=1.0->pgr==0.1.0)
+  Downloading cloudpickle-3.1.3-py3-none-any.whl.metadata (7.1 kB)
+Collecting typing-extensions>=4.12.0 (from gymnasium>=1.0->pgr==0.1.0)
+  Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting farama-notifications>=0.0.1 (from gymnasium>=1.0->pgr==0.1.0)
+  Downloading farama_notifications-0.0.6-py3-none-any.whl.metadata (729 bytes)
+Collecting click<9.0.0,>=8.4.2 (from huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+Collecting filelock>=3.10.0 (from huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading filelock-4.3.2-py3-none-any.whl.metadata (2.3 kB)
+Collecting fsspec>=2023.5.0 (from huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading fsspec-2026.9.0-py3-none-any.whl.metadata (10 kB)
+Collecting hf-xet<2.0.0,>=1.6.0 (from huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (4.9 kB)
+Collecting httpx2<3,>=2.0.0 (from huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading httpx2-2.17.0-py3-none-any.whl.metadata (12 kB)
+Collecting anyio>=4.10 (from httpx2<3,>=2.0.0->huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting httpcore2==2.17.0 (from httpx2<3,>=2.0.0->huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading httpcore2-2.17.0-py3-none-any.whl.metadata (29 kB)
+Collecting idna>=3.18 (from httpx2<3,>=2.0.0->huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading idna-3.20-py3-none-any.whl.metadata (7.2 kB)
+Collecting truststore>=0.10 (from httpx2<3,>=2.0.0->huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading truststore-0.10.5-py3-none-any.whl.metadata (4.5 kB)
+Collecting h11>=0.16 (from httpcore2==2.17.0->httpx2<3,>=2.0.0->huggingface_hub>=0.21.0->accelerate>=1.0->pgr==0.1.0)
+  Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting MarkupSafe>=2.0 (from Jinja2>=3.0.3->gymnasium-robotics)
+  Downloading markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+Collecting mujoco-core==4.0.1 (from mujoco>=3.1->pgr==0.1.0)
+  Downloading mujoco_core-4.0.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (233 kB)
+Collecting mujoco-studio==4.0.1 (from mujoco>=3.1->pgr==0.1.0)
+  Downloading mujoco_studio-4.0.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (230 kB)
+Collecting mujoco-studio-wasm==4.0.1 (from mujoco-studio==4.0.1->mujoco>=3.1->pgr==0.1.0)
+  Downloading mujoco_studio_wasm-4.0.1-py3-none-any.whl.metadata (230 kB)
+Collecting websockets>=13 (from mujoco-studio==4.0.1->mujoco>=3.1->pgr==0.1.0)
+  Downloading websockets-17.4-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (6.3 kB)
+Collecting sympy>=1.13.3 (from torch>=2.2->pgr==0.1.0)
+  Downloading sympy-1.14.0-py3-none-any.whl.metadata (12 kB)
+Collecting networkx>=2.5.1 (from torch>=2.2->pgr==0.1.0)
+  Downloading networkx-3.6.1-py3-none-any.whl.metadata (6.8 kB)
+Collecting cuda-toolkit==13.2.2 (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading cuda_toolkit-13.2.2-py2.py3-none-any.whl.metadata (20 kB)
+Collecting cuda-bindings<14,>=13.0.3 (from torch>=2.2->pgr==0.1.0)
+  Downloading cuda_bindings-13.5.0-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (2.5 kB)
+Collecting nvidia-cudnn-cu13==9.26.0.51 (from torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cudnn_cu13-9.26.0.51-py3-none-manylinux_2_27_x86_64.whl.metadata (1.9 kB)
+Collecting nvidia-cusparselt-cu13==0.8.1 (from torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cusparselt_cu13-0.8.1-py3-none-manylinux2014_x86_64.whl.metadata (12 kB)
+Collecting nvidia-nccl-cu13==2.30.7 (from torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_nccl_cu13-2.30.7-py3-none-manylinux_2_18_x86_64.whl.metadata (2.1 kB)
+Collecting nvidia-nvshmem-cu13==3.7.2 (from torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_nvshmem_cu13-3.7.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.2 kB)
+Collecting triton~=3.9.0 (from torch>=2.2->pgr==0.1.0)
+  Downloading triton-3.9.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (978 bytes)
+Collecting nvidia-cublas==13.4.1.3.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cublas-13.4.1.3-py3-none-manylinux_2_27_x86_64.whl.metadata (1.8 kB)
+Collecting nvidia-cuda-nvrtc==13.2.86.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cuda_nvrtc-13.2.86-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl.metadata (1.8 kB)
+Collecting nvidia-cuda-runtime==13.2.86.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cuda_runtime-13.2.86-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (1.8 kB)
+Collecting nvidia-cufft==12.2.0.57.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cufft-12.2.0.57-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (1.8 kB)
+Collecting nvidia-nvjitlink<14,>=13.2.86 (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_nvjitlink-13.5.37-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl.metadata (1.8 kB)
+Collecting nvidia-cufile==1.17.1.22.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cufile-1.17.1.22-py3-none-manylinux_2_27_x86_64.whl.metadata (1.8 kB)
+Collecting nvidia-cuda-cupti==13.2.86.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cuda_cupti-13.2.86-py3-none-manylinux_2_25_x86_64.whl.metadata (1.8 kB)
+Collecting nvidia-cusolver==12.2.0.11.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_x86_64.whl.metadata (1.9 kB)
+Collecting nvidia-cusparse==12.7.10.12.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (1.8 kB)
+Collecting nvidia-nvtx==13.2.86.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_nvtx-13.2.86-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl.metadata (1.9 kB)
+Collecting nvidia-cuda-cccl (from nvidia-nvshmem-cu13==3.7.2->torch>=2.2->pgr==0.1.0)
+  Downloading nvidia_cuda_cccl-13.3.5.0.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (1.7 kB)
+Collecting cuda-pathfinder>=1.4.2 (from cuda-bindings<14,>=13.0.3->torch>=2.2->pgr==0.1.0)
+  Downloading cuda_pathfinder-1.9.1-py3-none-any.whl.metadata (1.9 kB)
+Collecting mpmath<1.4,>=1.1.0 (from sympy>=1.13.3->torch>=2.2->pgr==0.1.0)
+  Downloading mpmath-1.3.0-py3-none-any.whl.metadata (8.6 kB)
+Collecting pillow>=8.3.2 (from imageio->gymnasium-robotics)
+  Downloading pillow-13.0.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+Collecting charset_normalizer<4,>=2 (from requests->dm_control>=1.0.20->pgr==0.1.0)
+  Downloading charset_normalizer-3.5.3-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+Collecting urllib3<3,>=1.26 (from requests->dm_control>=1.0.20->pgr==0.1.0)
+  Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+Collecting certifi>=2023.5.7 (from requests->dm_control>=1.0.20->pgr==0.1.0)
+  Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+Downloading gymnasium_robotics-1.4.2-py3-none-any.whl (26.2 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 26.2/26.2 MB 51.2 MB/s  0:00:00
+Downloading accelerate-1.16.0-py3-none-any.whl (389 kB)
+Downloading dm_control-1.0.52-py3-none-any.whl (56.5 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 56.5/56.5 MB 22.2 MB/s  0:00:02
+Downloading absl_py-2.5.1-py3-none-any.whl (137 kB)
+Downloading dm_tree-0.1.10-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (185 kB)
+Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+Downloading gymnasium-1.4.0-py3-none-any.whl (476 kB)
+Downloading cloudpickle-3.1.3-py3-none-any.whl (22 kB)
+Downloading farama_notifications-0.0.6-py3-none-any.whl (2.9 kB)
+Downloading huggingface_hub-2.5.0-py3-none-any.whl (863 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 863.6/863.6 kB 667.1 MB/s  0:00:00
+Downloading click-8.5.1-py3-none-any.whl (126 kB)
+Downloading hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (4.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.3/4.3 MB 135.9 MB/s  0:00:00
+Downloading httpx2-2.17.0-py3-none-any.whl (100 kB)
+Downloading httpcore2-2.17.0-py3-none-any.whl (86 kB)
+Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+Downloading filelock-4.3.2-py3-none-any.whl (244 kB)
+Downloading fsspec-2026.9.0-py3-none-any.whl (221 kB)
+Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+Downloading idna-3.20-py3-none-any.whl (69 kB)
+Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+Downloading markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+Downloading mujoco-4.0.1-py3-none-any.whl (108 kB)
+Downloading mujoco_core-4.0.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (9.6 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 9.6/9.6 MB 102.3 MB/s  0:00:00
+Downloading mujoco_studio-4.0.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (8.7 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 8.7/8.7 MB 112.0 MB/s  0:00:00
+Downloading mujoco_studio_wasm-4.0.1-py3-none-any.whl (2.4 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 148.6 MB/s  0:00:00
+Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (16.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.9/16.9 MB 106.9 MB/s  0:00:00
+Downloading pettingzoo-1.28.0-py3-none-any.whl (712 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 712.1/712.1 kB 299.5 MB/s  0:00:00
+Downloading protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl (343 kB)
+Downloading pyopengl-3.1.10-py3-none-any.whl (3.2 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.2/3.2 MB 156.4 MB/s  0:00:00
+Downloading pyparsing-3.3.3-py3-none-any.whl (126 kB)
+Downloading pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (828 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 828.0/828.0 kB 422.3 MB/s  0:00:00
+Downloading safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (516 kB)
+Downloading torch-2.15.0-cp311-cp311-manylinux_2_28_x86_64.whl (539.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 539.1/539.1 MB 28.0 MB/s  0:00:13
+Downloading cuda_toolkit-13.2.2-py2.py3-none-any.whl (2.6 kB)
+Downloading nvidia_cudnn_cu13-9.26.0.51-py3-none-manylinux_2_27_x86_64.whl (519.2 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 519.2/519.2 MB 24.3 MB/s  0:00:18
+Downloading nvidia_cusparselt_cu13-0.8.1-py3-none-manylinux2014_x86_64.whl (170.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 170.1/170.1 MB 20.4 MB/s  0:00:08
+Downloading nvidia_nccl_cu13-2.30.7-py3-none-manylinux_2_18_x86_64.whl (216.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 216.0/216.0 MB 27.1 MB/s  0:00:07
+Downloading nvidia_nvshmem_cu13-3.7.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (135.4 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 135.4/135.4 MB 22.5 MB/s  0:00:06
+Downloading cuda_bindings-13.5.0-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (8.4 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 8.4/8.4 MB 31.6 MB/s  0:00:00
+Downloading nvidia_cublas-13.4.1.3-py3-none-manylinux_2_27_x86_64.whl (404.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 404.9/404.9 MB 22.6 MB/s  0:00:16
+Downloading nvidia_cuda_cupti-13.2.86-py3-none-manylinux_2_25_x86_64.whl (12.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 12.0/12.0 MB 24.2 MB/s  0:00:00
+Downloading nvidia_cuda_nvrtc-13.2.86-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl (47.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 47.0/47.0 MB 27.9 MB/s  0:00:01
+Downloading nvidia_cuda_runtime-13.2.86-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 31.9 MB/s  0:00:00
+Downloading nvidia_cufft-12.2.0.57-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (218.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 218.3/218.3 MB 25.4 MB/s  0:00:08
+Downloading nvidia_cufile-1.17.1.22-py3-none-manylinux_2_27_x86_64.whl (1.4 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.4/1.4 MB 15.9 MB/s  0:00:00
+Downloading nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_x86_64.whl (227.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 227.9/227.9 MB 28.2 MB/s  0:00:08
+Downloading nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (151.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 151.0/151.0 MB 31.2 MB/s  0:00:04
+Downloading nvidia_nvjitlink-13.5.37-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl (46.6 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 46.6/46.6 MB 17.0 MB/s  0:00:02
+Downloading nvidia_nvtx-13.2.86-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl (153 kB)
+Downloading triton-3.9.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (285.8 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 285.8/285.8 MB 17.8 MB/s  0:00:15
+Downloading cuda_pathfinder-1.9.1-py3-none-any.whl (63 kB)
+Downloading networkx-3.6.1-py3-none-any.whl (2.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.1/2.1 MB 23.2 MB/s  0:00:00
+Downloading sympy-1.14.0-py3-none-any.whl (6.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.3/6.3 MB 24.1 MB/s  0:00:00
+Downloading mpmath-1.3.0-py3-none-any.whl (536 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 536.2/536.2 kB 24.3 MB/s  0:00:00
+Downloading tqdm-4.70.1-py3-none-any.whl (80 kB)
+Downloading truststore-0.10.5-py3-none-any.whl (19 kB)
+Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Downloading websockets-17.4-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (226 kB)
+Downloading wrapt-2.5.2-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (240 kB)
+Downloading dm_env-2.0-py3-none-any.whl (26 kB)
+Downloading einops-0.8.2-py3-none-any.whl (65 kB)
+Downloading ema_pytorch-0.8.3-py3-none-any.whl (16 kB)
+Downloading gin_config-0.5.0-py3-none-any.whl (61 kB)
+Downloading glfw-2.11.0-py2.py3-none-manylinux_2_28_x86_64.whl (248 kB)
+Downloading imageio-2.38.2-py3-none-any.whl (328 kB)
+Downloading pillow-13.0.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7.1/7.1 MB 18.3 MB/s  0:00:00
+Downloading joblib-1.6.0-py3-none-any.whl (306 kB)
+Downloading labmaze-1.0.6-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (4.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 19.6 MB/s  0:00:00
+Downloading lxml-6.2.1-cp311-cp311-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl (5.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.3/5.3 MB 20.5 MB/s  0:00:00
+Downloading nvidia_cuda_cccl-13.3.5.0.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (4.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.1/4.1 MB 21.4 MB/s  0:00:00
+Downloading psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl (155 kB)
+Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+Downloading charset_normalizer-3.5.3-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (263 kB)
+Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+Downloading scipy-1.17.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (35.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 35.3/35.3 MB 24.6 MB/s  0:00:01
+Building wheels for collected packages: pgr
+  Building editable for pgr (pyproject.toml): started
+  Building editable for pgr (pyproject.toml): finished with status 'done'
+  Created wheel for pgr: filename=pgr-0.1.0-0.editable-py3-none-any.whl size=3586 sha256=1fbb5cb327d2bdc456a2a24a650af1daae279722132f01decfaa4ea1b6e8d908
+  Stored in directory: /tmp/pip-ephem-wheel-cache-z5ij5l8z/wheels/82/8d/8b/49533128b9f8e6f1e47445bddd392abf66b754088f22f675c4
+Successfully built pgr
+Installing collected packages: pyopengl, nvidia-cusparselt-cu13, mpmath, glfw, gin-config, farama-notifications, cuda-toolkit, wrapt, websockets, urllib3, typing-extensions, truststore, triton, tqdm, sympy, safetensors, pyyaml, pyparsing, psutil, protobuf, pillow, nvidia-nvtx, nvidia-nvjitlink, nvidia-nccl-cu13, nvidia-cufile, nvidia-cuda-runtime, nvidia-cuda-nvrtc, nvidia-cuda-cupti, nvidia-cuda-cccl, numpy, networkx, mujoco-studio-wasm, MarkupSafe, lxml, idna, hf-xet, h11, fsspec, filelock, einops, cuda-pathfinder, cloudpickle, click, charset_normalizer, certifi, attrs, absl-py, scipy, requests, nvidia-nvshmem-cu13, nvidia-cusparse, nvidia-cufft, nvidia-cublas, mujoco-core, labmaze, joblib, Jinja2, imageio, httpcore2, gymnasium, dm-tree, dm-env, cuda-bindings, anyio, PettingZoo, nvidia-cusolver, nvidia-cudnn-cu13, mujoco-studio, httpx2, mujoco, huggingface_hub, torch, gymnasium-robotics, dm_control, ema-pytorch, accelerate, pgr
+
+Successfully installed Jinja2-3.1.6 MarkupSafe-3.0.4 PettingZoo-1.28.0 absl-py-2.5.1 accelerate-1.16.0 anyio-4.16.0 attrs-26.1.0 certifi-2026.11.20 charset_normalizer-3.5.3 click-8.5.1 cloudpickle-3.1.3 cuda-bindings-13.5.0 cuda-pathfinder-1.9.1 cuda-toolkit-13.2.2 dm-env-2.0 dm-tree-0.1.10 dm_control-1.0.52 einops-0.8.2 ema-pytorch-0.8.3 farama-notifications-0.0.6 filelock-4.3.2 fsspec-2026.9.0 gin-config-0.5.0 glfw-2.11.0 gymnasium-1.4.0 gymnasium-robotics-1.4.2 h11-0.16.0 hf-xet-1.8.0 httpcore2-2.17.0 httpx2-2.17.0 huggingface_hub-2.5.0 idna-3.20 imageio-2.38.2 joblib-1.6.0 labmaze-1.0.6 lxml-6.2.1 mpmath-1.3.0 mujoco-4.0.1 mujoco-core-4.0.1 mujoco-studio-4.0.1 mujoco-studio-wasm-4.0.1 networkx-3.6.1 numpy-2.4.6 nvidia-cublas-13.4.1.3 nvidia-cuda-cccl-13.3.5.0.6 nvidia-cuda-cupti-13.2.86 nvidia-cuda-nvrtc-13.2.86 nvidia-cuda-runtime-13.2.86 nvidia-cudnn-cu13-9.26.0.51 nvidia-cufft-12.2.0.57 nvidia-cufile-1.17.1.22 nvidia-cusolver-12.2.0.11 nvidia-cusparse-12.7.10.12 nvidia-cusparselt-cu13-0.8.1 nvidia-nccl-cu13-2.30.7 nvidia-nvjitlink-13.5.37 nvidia-nvshmem-cu13-3.7.2 nvidia-nvtx-13.2.86 pgr-0.1.0 pillow-13.0.0 protobuf-7.36.2 psutil-7.2.2 pyopengl-3.1.10 pyparsing-3.3.3 pyyaml-6.0.4 requests-2.34.2 safetensors-0.8.0 scipy-1.17.1 sympy-1.14.0 torch-2.15.0 tqdm-4.70.1 triton-3.9.0 truststore-0.10.5 typing-extensions-4.16.0 urllib3-2.8.0 websockets-17.4 wrapt-2.5.2
+
+[notice] A new release of pip is available: 26.2.2 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+Saving image...
+Image saved, took 7.65s
+
+Built image im-Zvcq32gu1rh2rlBv77fyX6 in 197.61s
+
+
+Building image im-j7VOWSYoqxsYZurO353pMU
+
+=> Step 0: FROM base
+
+=> Step 1: ENV MUJOCO_GL=egl
+
+=> Step 2: ENV PYTHONUNBUFFERED=1
+Saving image...
+Image saved, took 3.09s
+
+Built image im-j7VOWSYoqxsYZurO353pMU in 4.28s
+
+
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+│   └── ⚠ Non-preemptible functions are billed at 3.0x the list rate for CPU 
+│       and Memory.
+├── ✓ Created Function finished.
+└── ✓ Created Function orchestrate.
+25 runs handed to orchestrator (call fc-01M8QR7XJ8Z2ZTDBANP76DHK0K), tag=v2. Its report is written to logs/v2/orchestrator_<time>.txt on the volume.
+25 requested, 0 already finished, launching 25
+[pointmaze-medium-rs__sac_utd10__s6] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 6 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s6 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s6 --device cpu
+[pointmaze-medium-rs__sac_utd10__s5] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 5 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s5 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s5 --device cpu
+[pointmaze-medium-rs__sac_utd10__s8] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 8 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s8 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s8 --device cpu
+[pointmaze-medium-rs__sac_utd10__s7] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 7 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s7 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s7 --device cpu
+[pointmaze-medium-rs__sac_utd10__s9] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 9 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s9 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s9 --device cpu
+OK   pointmaze-medium-rs__sac_utd10__s5                   58.5 min
+OK   pointmaze-medium-rs__sac_utd10__s6                   40.1 min
+OK   pointmaze-medium-rs__sac_utd10__s7                   59.7 min
+OK   pointmaze-medium-rs__sac_utd10__s8                   59.8 min
+OK   pointmaze-medium-rs__sac_utd10__s9                   53.1 min
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+[pointmaze-medium-rs__synther__s5] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.cfg_scale = 0.0 redq_sac.seed = 5 redq_sac.epochs = 50 --log_dir v2__synther__s5 --results_folder /tmp/results/v2/pointmaze-medium-rs/synther__s5 --device cuda
+[pointmaze-medium-rs__synther__s6] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.cfg_scale = 0.0 redq_sac.seed = 6 redq_sac.epochs = 50 --log_dir v2__synther__s6 --results_folder /tmp/results/v2/pointmaze-medium-rs/synther__s6 --device cuda
+[pointmaze-medium-rs__synther__s7] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.cfg_scale = 0.0 redq_sac.seed = 7 redq_sac.epochs = 50 --log_dir v2__synther__s7 --results_folder /tmp/results/v2/pointmaze-medium-rs/synther__s7 --device cuda
+[pointmaze-medium-rs__synther__s8] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.cfg_scale = 0.0 redq_sac.seed = 8 redq_sac.epochs = 50 --log_dir v2__synther__s8 --results_folder /tmp/results/v2/pointmaze-medium-rs/synther__s8 --device cuda
+[pointmaze-medium-rs__synther__s9] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.cfg_scale = 0.0 redq_sac.seed = 9 redq_sac.epochs = 50 --log_dir v2__synther__s9 --results_folder /tmp/results/v2/pointmaze-medium-rs/synther__s9 --device cuda
+[pointmaze-medium-rs__pgr_curiosity__s5] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 5 redq_sac.epochs = 50 --log_dir v2__pgr_curiosity__s5 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_curiosity__s5 --device cuda
+[pointmaze-medium-rs__pgr_curiosity__s6] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 6 redq_sac.epochs = 50 --log_dir v2__pgr_curiosity__s6 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_curiosity__s6 --device cuda
+[pointmaze-medium-rs__pgr_curiosity__s7] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 7 redq_sac.epochs = 50 --log_dir v2__pgr_curiosity__s7 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_curiosity__s7 --device cuda
+[pointmaze-medium-rs__pgr_curiosity__s8] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 8 redq_sac.epochs = 50 --log_dir v2__pgr_curiosity__s8 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_curiosity__s8 --device cuda
+[pointmaze-medium-rs__pgr_curiosity__s9] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 9 redq_sac.epochs = 50 --log_dir v2__pgr_curiosity__s9 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_curiosity__s9 --device cuda
+OK   pointmaze-medium-rs__synther__s5                     72.1 min
+[pointmaze-medium-rs__pgr_td__s5] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'td_error' redq_sac.seed = 5 redq_sac.epochs = 50 --log_dir v2__pgr_td__s5 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_td__s5 --device cuda
+[pointmaze-medium-rs__pgr_td__s6] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'td_error' redq_sac.seed = 6 redq_sac.epochs = 50 --log_dir v2__pgr_td__s6 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_td__s6 --device cuda
+Container terminated due to preemption. Your Function will be restarted with the same input. For more details, see https://modal.com/docs/guide/preemption
+[pointmaze-medium-rs__pgr_td__s7] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'td_error' redq_sac.seed = 7 redq_sac.epochs = 50 --log_dir v2__pgr_td__s7 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_td__s7 --device cuda
+[pointmaze-medium-rs__pgr_td__s8] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'td_error' redq_sac.seed = 8 redq_sac.epochs = 50 --log_dir v2__pgr_td__s8 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_td__s8 --device cuda
+OK   pointmaze-medium-rs__synther__s6                     74.8 min
+OK   pointmaze-medium-rs__synther__s7                     50.5 min
+[pointmaze-medium-rs__pgr_td__s9] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'td_error' redq_sac.seed = 9 redq_sac.epochs = 50 --log_dir v2__pgr_td__s9 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_td__s9 --device cuda
+OK   pointmaze-medium-rs__synther__s8                     51.4 min
+[pointmaze-medium-rs__pgr_reward__s5] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'reward' redq_sac.seed = 5 redq_sac.epochs = 50 --log_dir v2__pgr_reward__s5 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_reward__s5 --device cuda
+OK   pointmaze-medium-rs__synther__s9                     73.6 min[pointmaze-medium-rs__pgr_reward__s6] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'reward' redq_sac.seed = 6 redq_sac.epochs = 50 --log_dir v2__pgr_reward__s6 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_reward__s6 --device cuda
+
+OK   pointmaze-medium-rs__pgr_curiosity__s5               70.8 min
+OK   pointmaze-medium-rs__pgr_curiosity__s6               68.9 min
+[pointmaze-medium-rs__pgr_reward__s7] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'reward' redq_sac.seed = 7 redq_sac.epochs = 50 --log_dir v2__pgr_reward__s7 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_reward__s7 --device cuda
+[pointmaze-medium-rs__pgr_reward__s8] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'reward' redq_sac.seed = 8 redq_sac.epochs = 50 --log_dir v2__pgr_reward__s8 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_reward__s8 --device cuda
+[pointmaze-medium-rs__pgr_reward__s9] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'reward' redq_sac.seed = 9 redq_sac.epochs = 50 --log_dir v2__pgr_reward__s9 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_reward__s9 --device cuda
+[pointmaze-medium-rs__pgr_curiosity__s7] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 7 redq_sac.epochs = 50 --log_dir v2__pgr_curiosity__s7 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_curiosity__s7 --device cuda
+OK   pointmaze-medium-rs__pgr_curiosity__s7               70.8 min
+OK   pointmaze-medium-rs__pgr_curiosity__s8               51.4 min
+OK   pointmaze-medium-rs__pgr_curiosity__s9               70.5 min
+OK   pointmaze-medium-rs__pgr_td__s5                      73.2 min
+OK   pointmaze-medium-rs__pgr_td__s6                      50.9 min
+OK   pointmaze-medium-rs__pgr_td__s7                      72.7 min
+OK   pointmaze-medium-rs__pgr_td__s8                      71.8 min
+OK   pointmaze-medium-rs__pgr_td__s9                      51.1 min
+OK   pointmaze-medium-rs__pgr_reward__s5                  69.9 min
+OK   pointmaze-medium-rs__pgr_reward__s6                  73.9 min
+OK   pointmaze-medium-rs__pgr_reward__s7                  69.9 min
+OK   pointmaze-medium-rs__pgr_reward__s8                  50.0 min
+OK   pointmaze-medium-rs__pgr_reward__s9                  49.9 min
+✓ App completed. View run at 
+https://modal.com/apps/<workspace>/main/ap-119sWtud4nyU7gh8PwcXBB

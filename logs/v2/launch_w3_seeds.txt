@@ -1,0 +1,33 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-fsynsELacrq52UeirFCONc
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+│   └── ⚠ Non-preemptible functions are billed at 3.0x the list rate for CPU 
+│       and Memory.
+├── ✓ Created Function finished.
+└── ✓ Created Function orchestrate.
+8 runs handed to orchestrator (call fc-01M8QMN6KD5ZBJA2SK247FSQ0Y), tag=v2. Its report is written to logs/v2/orchestrator_<time>.txt on the volume.
+8 requested, 0 already finished, launching 8
+[pointmaze-medium-rs__pgr_filter__s1] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.seed = 1 redq_sac.epochs = 50 --log_dir v2__pgr_filter__s1 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_filter__s1 --device cuda
+[pointmaze-medium-rs__pgr_filter__s2] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.seed = 2 redq_sac.epochs = 50 --log_dir v2__pgr_filter__s2 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_filter__s2 --device cuda
+[pointmaze-medium-rs__pgr_filter__s3] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.seed = 3 redq_sac.epochs = 50 --log_dir v2__pgr_filter__s3 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_filter__s3 --device cuda
+[pointmaze-medium-rs__pgr_filter__s4] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.seed = 4 redq_sac.epochs = 50 --log_dir v2__pgr_filter__s4 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_filter__s4 --device cuda
+[pointmaze-medium-rs__pgr_penalized__s1] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'curiosity_penalized' redq_sac.seed = 1 redq_sac.epochs = 50 --log_dir v2__pgr_penalized__s1 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_penalized__s1 --device cuda
+OK   pointmaze-medium-rs__pgr_filter__s1                  74.0 min
+[pointmaze-medium-rs__pgr_penalized__s2] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'curiosity_penalized' redq_sac.seed = 2 redq_sac.epochs = 50 --log_dir v2__pgr_penalized__s2 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_penalized__s2 --device cuda
+[pointmaze-medium-rs__pgr_penalized__s3] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'curiosity_penalized' redq_sac.seed = 3 redq_sac.epochs = 50 --log_dir v2__pgr_penalized__s3 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_penalized__s3 --device cuda
+OK   pointmaze-medium-rs__pgr_filter__s2                  74.8 min
+OK   pointmaze-medium-rs__pgr_filter__s3                  73.5 min
+[pointmaze-medium-rs__pgr_penalized__s4] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'curiosity_penalized' redq_sac.seed = 4 redq_sac.epochs = 50 --log_dir v2__pgr_penalized__s4 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_penalized__s4 --device cuda
+OK   pointmaze-medium-rs__pgr_filter__s4                  72.7 min
+OK   pointmaze-medium-rs__pgr_penalized__s1               74.6 min
+OK   pointmaze-medium-rs__pgr_penalized__s2               71.6 min
+OK   pointmaze-medium-rs__pgr_penalized__s3               72.7 min
+OK   pointmaze-medium-rs__pgr_penalized__s4               72.5 min
+✓ App completed. View run at 
+https://modal.com/apps/<workspace>/main/ap-fsynsELacrq52UeirFCONc

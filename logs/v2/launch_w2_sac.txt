@@ -1,0 +1,30 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-OPxsgam38t7ubuQTr5aWB4
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+│   └── ⚠ Non-preemptible functions are billed at 3.0x the list rate for CPU 
+│       and Memory.
+└── ✓ Created Function finished.
+5 runs requested, 0 already finished, launching 5 (0 GPU, 5 CPU), tag=v2
+   pointmaze-umaze-rs sac_utd10 2
+   pointmaze-umaze-dense-rs sac_utd10 2
+   pointmaze-medium-dense-rs sac_utd10 2
+   pointmaze-large-rs sac_utd10 2
+   pointmaze-large-dense-rs sac_utd10 2
+[pointmaze-umaze-dense-rs__sac_utd10__s2] python synther/online/online_cond.py --env pointmaze-umaze-dense-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 2 redq_sac.epochs = 30 --log_dir v2__sac_utd10__s2 --results_folder /tmp/results/v2/pointmaze-umaze-dense-rs/sac_utd10__s2 --device cpu
+[pointmaze-umaze-rs__sac_utd10__s2] python synther/online/online_cond.py --env pointmaze-umaze-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 2 redq_sac.epochs = 30 --log_dir v2__sac_utd10__s2 --results_folder /tmp/results/v2/pointmaze-umaze-rs/sac_utd10__s2 --device cpu
+[pointmaze-large-rs__sac_utd10__s2] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 2 redq_sac.epochs = 80 --log_dir v2__sac_utd10__s2 --results_folder /tmp/results/v2/pointmaze-large-rs/sac_utd10__s2 --device cpu
+[pointmaze-medium-dense-rs__sac_utd10__s2] python synther/online/online_cond.py --env pointmaze-medium-dense-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 2 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s2 --results_folder /tmp/results/v2/pointmaze-medium-dense-rs/sac_utd10__s2 --device cpu
+[pointmaze-large-dense-rs__sac_utd10__s2] python synther/online/online_cond.py --env pointmaze-large-dense-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 2 redq_sac.epochs = 80 --log_dir v2__sac_utd10__s2 --results_folder /tmp/results/v2/pointmaze-large-dense-rs/sac_utd10__s2 --device cpu
+OK   pointmaze-umaze-rs__sac_utd10__s2                    32.4 min
+OK   pointmaze-umaze-dense-rs__sac_utd10__s2              20.7 min
+OK   pointmaze-medium-dense-rs__sac_utd10__s2             59.5 min
+OK   pointmaze-large-rs__sac_utd10__s2                    68.5 min
+OK   pointmaze-large-dense-rs__sac_utd10__s2              97.8 min
+✓ App completed. View run at 
+https://modal.com/apps/<workspace>/main/ap-OPxsgam38t7ubuQTr5aWB4

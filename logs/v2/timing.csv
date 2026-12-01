@@ -1,0 +1,5 @@
+run,start,end,seconds,exit_code
+pointmaze-large-rs__sac_utd10__s1,1796076835,1796081540,4705,127
+pointmaze-large-dense-rs__sac_utd10__s0,1796076827,1796081540,4713,127
+pointmaze-large-dense-rs__sac_utd10__s1,1796076835,1796081540,4705,127
+pointmaze-large-rs__sac_utd10__s0,1796076840,1796081540,4700,127

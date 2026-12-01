@@ -1,0 +1,47 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-8L8r6QhlRlmaI74jAQ6cs8
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+└── ✓ Created Function finished.
+1 runs requested, 0 already finished, launching 1 (0 GPU, 1 CPU), tag=v2
+   pointmaze-medium-rs sac_utd10 1
+[pointmaze-medium-rs__sac_utd10__s1] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 1 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s1 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s1 --device cpu
+Container terminated due to preemption. Your Function will be restarted with the same input. For more details, see https://modal.com/docs/guide/preemption
+Container terminated due to preemption. Your Function will be restarted with the same input. For more details, see https://modal.com/docs/guide/preemption
+[pointmaze-medium-rs__sac_utd10__s1] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 1 redq_sac.epochs = 50 --log_dir v2__sac_utd10__s1 --results_folder /tmp/results/v2/pointmaze-medium-rs/sac_utd10__s1 --device cpu
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+OK   pointmaze-medium-rs__sac_utd10__s1                   72.8 min
+✓ App completed. View run at 
+https://modal.com/apps/<workspace>/main/ap-8L8r6QhlRlmaI74jAQ6cs8
