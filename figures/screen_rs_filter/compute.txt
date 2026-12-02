@@ -1,0 +1,1 @@
+40 runs, 45.2 wall-clock hours total (from the logger's Time column)

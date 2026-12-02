@@ -1,0 +1,6 @@
+env,method,n_seeds,env_steps,final_return_mean,final_return_se,frac_seeds_reached_goal,first_success_step_median,hours_per_run
+pointmaze-medium-rs,sac_utd10,8,50000,307.5083333333333,50.091411578122745,1.0,7500.0,0.9306415309756995
+pointmaze-medium-rs,synther,8,50000,266.0083333333333,34.85088060534847,1.0,8000.0,1.1853612245950433
+pointmaze-medium-rs,synther_oraclefilter,8,50000,351.275,34.101592937471636,1.0,8000.0,1.1237089092781147
+pointmaze-medium-rs,pgr_curiosity,8,50000,379.1333333333333,26.504078751697644,1.0,10000.0,1.1602036625146865
+pointmaze-medium-rs,pgr_curiosity_oraclefilter,8,50000,361.875,53.28218445742962,1.0,8500.0,1.2444525309983225
