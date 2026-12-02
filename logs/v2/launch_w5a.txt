@@ -1,0 +1,59 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-3roo5Cj1nNKV9ty9OBWspd
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+│   └── ⚠ Non-preemptible functions are billed at 3.0x the list rate for CPU 
+│       and Memory.
+├── ✓ Created Function finished.
+└── ✓ Created Function orchestrate.
+9 runs handed to orchestrator (call fc-01M8SXSHHHW1SXQC6BHF40JZND), tag=v2. Its report is written to logs/v2/orchestrator_<time>.txt on the volume.
+9 requested, 0 already finished, launching 9
+[pointmaze-medium-rs__pgr_valid__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.filter_mode = 'validity' redq_sac.validity_dims = [0, 1] redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_valid__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_valid__s0 --device cuda
+Container terminated due to preemption. Your Function will be restarted with the same input. For more details, see https://modal.com/docs/guide/preemption
+9 requested, 0 already finished, launching 9
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+[pointmaze-medium-rs__pgr_valid__s1] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.filter_mode = 'validity' redq_sac.validity_dims = [0, 1] redq_sac.seed = 1 redq_sac.epochs = 50 --log_dir v2__pgr_valid__s1 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_valid__s1 --device cuda
+[pointmaze-medium-rs__pgr_valid__s2] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.filter_mode = 'validity' redq_sac.validity_dims = [0, 1] redq_sac.seed = 2 redq_sac.epochs = 50 --log_dir v2__pgr_valid__s2 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_valid__s2 --device cuda
+[pointmaze-medium-rs__pgr_pathfront__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'path_frontier' redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_pathfront__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_pathfront__s0 --device cuda
+[pointmaze-medium-rs__pgr_pathfront__s1] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'path_frontier' redq_sac.seed = 1 redq_sac.epochs = 50 --log_dir v2__pgr_pathfront__s1 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_pathfront__s1 --device cuda
+[pointmaze-medium-rs__pgr_pathfront__s2] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'path_frontier' redq_sac.seed = 2 redq_sac.epochs = 50 --log_dir v2__pgr_pathfront__s2 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_pathfront__s2 --device cuda
+[pointmaze-medium-rs__pgr_long__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params REDQCondTrainer.train_num_steps = 50000 redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_long__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_long__s0 --device cuda
+[pointmaze-medium-rs__pgr_long__s1] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params REDQCondTrainer.train_num_steps = 50000 redq_sac.seed = 1 redq_sac.epochs = 50 --log_dir v2__pgr_long__s1 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_long__s1 --device cuda
+[pointmaze-medium-rs__pgr_long__s2] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params REDQCondTrainer.train_num_steps = 50000 redq_sac.seed = 2 redq_sac.epochs = 50 --log_dir v2__pgr_long__s2 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_long__s2 --device cuda
+[pointmaze-medium-rs__pgr_valid__s0] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.filter_mode = 'validity' redq_sac.validity_dims = [0, 1] redq_sac.seed = 0 redq_sac.epochs = 50 --log_dir v2__pgr_valid__s0 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_valid__s0 --device cuda
+[pointmaze-medium-rs__pgr_valid__s1] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.filter_mode = 'validity' redq_sac.validity_dims = [0, 1] redq_sac.seed = 1 redq_sac.epochs = 50 --log_dir v2__pgr_valid__s1 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_valid__s1 --device cuda
+[pointmaze-medium-rs__pgr_valid__s2] python synther/online/online_cond.py --env pointmaze-medium-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.filter_mode = 'validity' redq_sac.validity_dims = [0, 1] redq_sac.seed = 2 redq_sac.epochs = 50 --log_dir v2__pgr_valid__s2 --results_folder /tmp/results/v2/pointmaze-medium-rs/pgr_valid__s2 --device cuda

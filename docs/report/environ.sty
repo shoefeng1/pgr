@@ -1,0 +1,6 @@
+% Minimal stand-in for the `environ` package, which this TeX installation lacks.
+% neurips_2024.sty only uses \NewEnviron to define the `ack` environment (section heading + body).
+% Here the body simply follows the heading, which gives the same output in [preprint]/[final] mode.
+% (In anonymous submission mode the acknowledgements would NOT be hidden; install the real package for that.)
+\ProvidesPackage{environ}[2026/12/01 local shim]
+\newcommand{\NewEnviron}[2]{\newenvironment{#1}{\let\BODY\relax#2}{}}

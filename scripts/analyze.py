@@ -44,6 +44,10 @@ METHODS = {
     "pgr_filter":    dict(label="PGR + ensemble filter",   color="#6a4ce2", ls="-"),
     "pgr_penalized": dict(label="PGR (curiosity − λ·disagreement)", color="#ec4647", ls="-"),
     "sac_utd1":      dict(label="SAC (UTD 1)",             color="#8a8983", ls="--"),
+    "pgr_valid":     dict(label="PGR + validity filter",   color="#8f5a00", ls="-"),
+    "pgr_pathfront": dict(label="PGR (path + frontier)",   color="#00a3c4", ls="-"),
+    "pgr_long":      dict(label="PGR (5× diffusion training)", color="#b0407e", ls="-"),
+    "pgr_rtg":       dict(label="PGR (return-to-go)",      color="#5c5b57", ls=":"),
 }
 # group -> (methods, envs or None for all)
 GROUPS = {
@@ -51,6 +55,9 @@ GROUPS = {
              ["pointmaze-medium-rs"]),
     "e3": (["sac_utd10", "synther", "pgr_curiosity", "pgr_td", "pgr_reward"], None),
     "step4": (["sac_utd10", "pgr_curiosity", "pgr_filter", "pgr_penalized"], ["pointmaze-medium-rs"]),
+    "w5_medium": (["sac_utd10", "pgr_curiosity", "pgr_valid", "pgr_pathfront", "pgr_long"], ["pointmaze-medium-rs"]),
+    "w5_large": (["sac_utd10", "pgr_curiosity", "synther", "pgr_pathfront", "pgr_valid", "pgr_long"],
+                 ["pointmaze-large-rs", "pointmaze-large-dense-rs"]),
     "all": (list(METHODS), None),
 }
 SMOOTH = 3   # curves show a running mean over this many evaluations (tables use the raw values)

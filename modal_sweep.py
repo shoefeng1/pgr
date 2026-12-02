@@ -45,6 +45,12 @@ METHODS = {
     "pgr_reward":     (GEN, ["redq_sac.relevance = 'reward'"], True),
     "pgr_penalized":  (GEN, ["redq_sac.relevance = 'curiosity_penalized'"], True),
     "pgr_filter":     (GEN, ["redq_sac.filter_frac = 0.2"], True),
+    # Dec 1 follow-ups (docs/PLAN.md, "Follow-up wave w5"): definitions frozen before running
+    "pgr_valid":      (GEN, ["redq_sac.filter_frac = 0.2", "redq_sac.filter_mode = 'validity'",
+                             "redq_sac.validity_dims = [0, 1]"], True),
+    "pgr_pathfront":  (GEN, ["redq_sac.relevance = 'path_frontier'"], True),
+    "pgr_rtg":        (GEN, ["redq_sac.relevance = 'return_to_go'"], True),
+    "pgr_long":       (GEN, ["REDQCondTrainer.train_num_steps = 50000"], True),
 }
 
 S5 = (0, 1, 2, 3, 4)
@@ -68,6 +74,13 @@ WAVES = {
     # W4 = seeds 5-9 on the E1/E2 setting for the methods whose AUC intervals overlapped at 5 seeds
     "w4": [("pointmaze-medium-rs", m, s)
            for m in ("sac_utd10", "synther", "pgr_curiosity", "pgr_td", "pgr_reward") for s in range(5, 10)],
+    # W5 = three follow-up ideas (docs/PLAN.md). w5a: small, quick, reportable on its own (medium maze, 3 seeds,
+    # compared with the existing 10 seeds of pgr_curiosity / sac_utd10).
+    "w5a": [("pointmaze-medium-rs", m, s) for m in ("pgr_valid", "pgr_pathfront", "pgr_long") for s in S3],
+    # w5b: the large mazes, where each idea is supposed to matter. path_frontier uses held-out seeds 3-5 with
+    # its baselines rerun on the same seeds; validity filter / long training compare with the E3 seeds 0-2.
+    "w5b": ([("pointmaze-large-rs", m, s) for m in ("pgr_pathfront", "pgr_curiosity", "sac_utd10") for s in (3, 4, 5)]
+            + [("pointmaze-large-dense-rs", m, s) for m in ("pgr_valid", "pgr_long") for s in S3]),
 }
 
 image = (

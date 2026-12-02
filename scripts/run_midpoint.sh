@@ -12,6 +12,7 @@
 # Env vars:
 #   ENVS     space-separated env ids (default: pointmaze-umaze)
 #   METHODS  any of: sac_utd1 sac_utd10 per_utd10 synther pgr_curiosity pgr_td pgr_reward pgr_penalized pgr_filter
+#            pgr_valid pgr_pathfront pgr_rtg pgr_long
 #            (default: the first four mid-point methods; same definitions as modal_sweep.py)
 #   SEEDS    default "0 1 2"
 #   PARALLEL runs at once (default 2; on one GPU, 2-4 usually fits)
@@ -64,6 +65,10 @@ method_args() {
     pgr_reward)    echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params \"redq_sac.relevance = 'reward'\"" ;;
     pgr_penalized) echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params \"redq_sac.relevance = 'curiosity_penalized'\"" ;;
     pgr_filter)    echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params 'redq_sac.filter_frac = 0.2'" ;;
+    pgr_valid)     echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params 'redq_sac.filter_frac = 0.2' \"redq_sac.filter_mode = 'validity'\" 'redq_sac.validity_dims = [0, 1]'" ;;
+    pgr_pathfront) echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params \"redq_sac.relevance = 'path_frontier'\"" ;;
+    pgr_rtg)       echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params \"redq_sac.relevance = 'return_to_go'\"" ;;
+    pgr_long)      echo "--gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params 'REDQCondTrainer.train_num_steps = 50000'" ;;
     *) echo "Unknown method: $1" >&2; exit 1 ;;
   esac
 }

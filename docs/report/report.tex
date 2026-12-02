@@ -1,0 +1,580 @@
+\documentclass{article}
+
+% NeurIPS 2024 style used for formatting only. [preprint] shows the author names.
+\usepackage[preprint]{neurips_2024}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{array}
+\renewcommand*\ttdefault{lmtt}
+
+\graphicspath{{../../figures/paper/}{../../figures/sweep/}}
+\newcommand{\iqm}[3]{#1\,{\scriptsize[#2,\,#3]}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{When Is Generative Replay Useful?\\Relevance, Difficulty and Reliability in Prioritized Generative Replay}
+
+\author{%
+  Claire Xu \And Alan Ramirez \And Bowen Jiang \\
+  Carnegie Mellon University, 10-703 Deep Reinforcement Learning (Fall 2026)
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Prioritized Generative Replay (PGR) trains a conditional diffusion model on an agent's replay buffer and uses it
+to generate extra transitions where a \emph{relevance} score, by default curiosity, is high. We ask when this
+helps, using sparse- and dense-reward PointMaze navigation at three difficulties. We compare against a
+real-data-only SAC control that makes the same number of updates per environment step, so that any gain cannot
+come from extra updates alone. Over 115 runs we find four things. (i) On a medium-difficulty sparse maze,
+curiosity-guided PGR learns fastest: area under the success curve is 0.55 versus 0.40 for the control, with a 73\%
+probability of improvement over 10 seeds. This gain is suggestive rather than significant ($p=0.09$). Unguided
+generation and generation guided by TD error or reward give no measurable gain. (ii) The benefit is largest at
+intermediate difficulty. It vanishes on an easy maze. On the hardest sparse maze it is slightly negative, because
+the replay buffer contains almost no reward for the generator to amplify. (iii) Diagnostics checked against the
+simulator show that curiosity produces the \emph{least} physically valid synthetic data, yet it is the only signal
+that helps. Its value appears to lie in covering under-visited states away from the goal. (iv) A new,
+reliability-aware relevance score (curiosity minus forward-ensemble disagreement) does not reduce generation
+error and learns more slowly. Filtering out uncertain samples changes nothing. Ensemble disagreement correlates
+only weakly with true dynamics error (Spearman $\rho \approx 0.2$).
+\end{abstract}
+
+%=====================================================================================================
+\section{Introduction}
+%=====================================================================================================
+
+Off-policy deep RL agents learn from a replay buffer of past transitions \citep{lin1992replay}, and much recent
+progress in sample efficiency comes from making more gradient updates per environment step, a higher
+\emph{update-to-data} (UTD) ratio \citep{chen2021redq,doro2023replayratio}. At a high UTD ratio the same real
+transitions are replayed many times, so the agent overfits to a small dataset \citep{nikishin2022primacy}. One
+response is to enlarge the dataset with \emph{generated} transitions. SynthER \citep{lu2023synther} trains a
+diffusion model on the replay buffer and mixes its samples with real data. PGR \citep{wang2025pgr} makes the
+generator \emph{conditional} on a relevance score, ICM curiosity \citep{pathak2017icm} by default, so that it
+densifies the parts of the buffer the score deems useful.
+
+PGR reports gains on locomotion and manipulation benchmarks with dense rewards. It is less clear \emph{when}
+generative replay should help. Generated data is only as good as the generator, and the generator is least
+accurate exactly where data is scarce. Curiosity is high exactly there too. On a sparse-reward navigation task, a
+generator trained on a buffer that has never seen the goal cannot generate the goal. And a high-UTD baseline is
+needed to separate the effect of synthetic \emph{data} from the effect of extra \emph{updates}.
+
+We study these questions on Gymnasium-Robotics PointMaze \citep{gymrobotics2023,fu2020d4rl}. Maze size gives a
+clean difficulty axis, the reward can be sparse or dense, and the simulator lets us check every generated
+transition against ground truth. Our contributions are:
+\begin{itemize}
+  \item \textbf{A controlled re-validation of PGR} on sparse navigation against a same-UTD real-data control, PER
+        \citep{schaul2016per}, and unguided SynthER, with 10 seeds and interquartile-mean statistics
+        \citep{agarwal2021rliable} (E1).
+  \item \textbf{A pluggable relevance interface} and a comparison of curiosity, TD-error and reward relevance (E2),
+        with \textbf{generation diagnostics}: wall penetration, hallucinated rewards, coverage, and
+        \emph{dynamics error measured by stepping the simulator} from each generated $(s,a)$.
+  \item \textbf{A difficulty $\times$ sparsity map} of where generative replay helps (E3).
+  \item \textbf{A new reliability-aware relevance score} (curiosity minus ensemble disagreement) and a post-hoc
+        uncertainty filter. Both yield an informative negative result (Step 4).
+\end{itemize}
+
+%=====================================================================================================
+\section{Background and related work}
+%=====================================================================================================
+
+\paragraph{Replay, prioritization and replay ratio.} Experience replay \citep{lin1992replay} decorrelates updates
+and reuses data. Prioritized experience replay (PER) \citep{schaul2016per} samples transitions in proportion to
+their TD error and corrects the bias with importance weights. REDQ \citep{chen2021redq} showed that an ensemble of
+critics with in-target minimization allows UTD ratios of 20 with SAC \citep{haarnoja2018sac}. Later work traced the
+limits of high UTD ratios to overfitting early data \citep{nikishin2022primacy,doro2023replayratio}. Our
+real-data-only control runs at the same UTD as every generative method. Without that control, a gain from PGR
+could come from the update count alone.
+
+\paragraph{Model-based data augmentation.} Generating extra transitions with a learned model goes back to Dyna
+\citep{sutton1991dyna}. MBPO \citep{janner2019mbpo} rolls out short branches from a learned dynamics ensemble
+\citep{chua2018pets}. MOPO \citep{yu2020mopo} penalizes reward by ensemble uncertainty in offline RL, and ensemble
+disagreement is also used as an exploration bonus \citep{pathak2019disagreement}. Our Step-4 score borrows this
+idea: it uses disagreement \citep{lakshminarayanan2017ensembles} as an estimate of where generated data cannot be
+trusted.
+
+\paragraph{Generative replay.} Deep generative replay was first used against forgetting in continual learning
+\citep{shin2017dgr}. Diffusion models \citep{ho2020ddpm,karras2022edm} have since been used to model trajectories
+\citep{janner2022diffuser} and whole transitions. SynthER \citep{lu2023synther} upsamples the replay buffer with an
+unconditional EDM diffusion model in online and offline RL. PGR \citep{wang2025pgr} adds classifier-free guidance
+\citep{ho2022cfg} on a relevance score, labelling the top fraction of the buffer by curiosity as ``relevant'', and
+reports that curiosity outperforms return or TD-error conditioning on DMC and OpenAI Gym tasks.
+
+\paragraph{Our delta.} We do not propose a new generator. We re-validate PGR's central claim in a different regime:
+sparse-reward navigation, where the relevant data may not exist yet. We use a stricter same-UTD control and more
+seeds. We also measure generation quality directly with the simulator, which the original benchmarks do not
+allow. Finally, we test one natural extension of the relevance score, a penalty for unreliability.
+
+%=====================================================================================================
+\section{Method}
+%=====================================================================================================
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{method.pdf}
+  \caption{PGR as implemented here. Every 5k environment steps a fresh conditional diffusion model is trained on
+  the real buffer, conditioned on each transition's relevance score. It then generates 100k transitions, with
+  guidance towards conditions drawn from the top 25\% of scores. Every SAC batch is half real and half
+  synthetic.}
+  \label{fig:method}
+\end{figure}
+
+\paragraph{Prioritized Generative Replay.} Let $\mathcal{D}=\{\tau_i\}$ be the real buffer of transitions
+$\tau=(s,a,r,s')$, and let $F(\tau)\in\mathbb{R}$ be a relevance function. Each real transition is conditioned
+on its own score, $c_i=F(\tau_i)$ (a continuous scalar, normalized). A denoiser $D_\theta(\tau_\sigma;\sigma,c)$ is
+trained with the EDM objective \citep{karras2022edm}, and the condition is dropped with probability 0.25 for
+classifier-free guidance. At sampling time each condition $c$ is drawn from the scores of the top 25\% of the
+buffer, $\{F(\tau_i): F(\tau_i)\ge q_{0.75}(F)\}$, and the guided score is
+$\hat{D}=D_\theta(\cdot;\varnothing)+w\,(D_\theta(\cdot;c)-D_\theta(\cdot;\varnothing))$ with $w=2$. Setting $w=0$ recovers
+unconditional SynthER. The synthetic buffer replaces the previous one at every retrain. The agent is SAC with two
+critics (REDQ code base, \citealp{chen2021redq}). Each update samples half its batch from real and half from
+synthetic data (Figure~\ref{fig:method}).
+
+\paragraph{Relevance functions.} We made $F$ pluggable and compare:
+\begin{itemize}
+  \item \textbf{Curiosity} (PGR default): the forward-model error of an ICM network
+        \citep{pathak2017icm} trained online on real data,
+        $F_{\text{cur}}(\tau)=\lVert f_\phi(\psi(s),a)-\psi(s')\rVert^2$.
+  \item \textbf{TD error}: $F_{\text{td}}(\tau)=|y-\bar{Q}(s,a)|$, with the agent's own REDQ target $y$ and mean
+        critic $\bar Q$.
+  \item \textbf{Reward}: $F_{\text{rew}}(\tau)=r$.
+  \item \textbf{Unguided} (SynthER): the same model sampled with $w=0$.
+\end{itemize}
+
+\paragraph{Step 4: curiosity minus unreliability.} Curiosity is high where the forward model is wrong. That
+happens both where the dynamics are genuinely novel and where data is too sparse to model, and in the second case
+the diffusion model is also unreliable. We therefore fit an ensemble of $K=5$ MLPs $g_k(s,a)\approx s'-s$ on the
+real buffer at every retrain (2k steps) and define the disagreement
+$u(s,a)=\frac{1}{d}\sum_j\mathrm{Var}_k[g_k(s,a)_j]$. We test two uses:
+\begin{itemize}
+  \item a \textbf{penalized score},
+        $F_{\text{pen}}=z(F_{\text{cur}})-\lambda\,z(u)$, where $z$ standardizes over the buffer and $\lambda=1$;
+  \item a \textbf{post-hoc filter}, which generates with curiosity and drops the 20\% of synthetic transitions with
+        the highest $u$.
+\end{itemize}
+The two use $u$ in complementary ways: the penalty steers what is generated, while the filter rejects samples
+after generation.
+
+%=====================================================================================================
+\section{Experimental setup}
+%=====================================================================================================
+
+\paragraph{Environment.} PointMaze in MuJoCo 3 \citep{todorov2012mujoco}. Observations are $[x,y,\dot x,\dot y]$,
+actions are 2-D forces, and there are no terminal states. We fix the start cell and place the goal in the free
+cell farthest from it by breadth-first search. The three mazes are UMaze (6-cell shortest path, 300-step
+episodes), Medium (11 cells, 600 steps) and Large (15 cells, 800 steps). The reward is either sparse
+($\mathbb{1}[\lVert xy-g\rVert\le0.45]$) or dense ($\exp(-\lVert xy-g\rVert)$).
+
+\paragraph{Random training starts, fixed evaluation start.} In an initial sweep with a fixed start, no method,
+including PGR, ever reached the sparse goal in UMaze or Medium within the budget, so nothing could be compared.
+We therefore start training episodes in a uniformly random free cell, which lets the reward be discovered.
+\emph{Test} episodes always start from the fixed start cell, so a test success means navigating the full maze.
+We run 5 deterministic test episodes per 1k environment steps.
+
+\paragraph{Methods and budget.} All methods use the same SAC agent (Appendix~\ref{app:hparams}) and 5k random
+warm-up steps.
+\begin{itemize}
+  \item \textbf{Real-data baselines}: SAC at UTD 1 and UTD 10, and PER (UTD 10, $\alpha=0.6$, $\beta$ annealed
+        $0.4\to1$).
+  \item \textbf{Generative methods}: all run at UTD 10. Our compute is reduced from the paper's: the paper uses
+        UTD 20 and, per retrain every 10k steps, 100k diffusion steps, 1M samples and 128 sampling steps. We use
+        10k diffusion steps, 100k samples and 32 sampling steps per retrain, retraining every 5k steps.
+\end{itemize}
+Training lasts 30k, 50k and 80k environment steps for UMaze, Medium and Large.
+
+\paragraph{Metrics and statistics.} We report final success (mean of the last 5 evaluations), AUC (mean success
+over the whole run, in $[0,1]$), and steps until the 3-evaluation running mean first reaches 50\%. Aggregates are
+interquartile means (IQM) over seeds with 95\% percentile-bootstrap confidence intervals
+\citep{agarwal2021rliable}. For pairwise comparisons we report the probability of improvement $P(X>Y)$ over
+per-seed AUCs and a two-sided Mann--Whitney $U$ test.
+
+\paragraph{Generation diagnostics.} At every retrain we save the real and synthetic buffers and measure:
+\begin{itemize}
+  \item the percentage of synthetic next states inside a wall;
+  \item the percentage of synthetic transitions that are rewarded, and the percentage rewarded \emph{outside} the
+        goal radius (hallucinated rewards);
+  \item the fraction of free cells covered;
+  \item \textbf{dynamics error}: we set the MuJoCo point mass to a generated $(s,a)$, step once, and measure
+        $\lVert xy'_{\text{true}}-xy'_{\text{gen}}\rVert$ on 2,000 random samples. We report it in units of the
+        median real step (about 0.003--0.007 maze units).
+\end{itemize}
+
+\paragraph{Hypotheses.} Before running the sweep we stated four hypotheses:
+\begin{description}
+  \item[H1] Synthetic replay improves on the same-UTD control.
+  \item[H2] The relevance signal matters.
+  \item[H3] Guidance helps most on medium-difficulty sparse mazes, and the benefit fades or reverses on the
+            hardest maze as generation error grows.
+  \item[H4] A reliability-aware relevance score lowers generation error and improves on curiosity.
+\end{description}
+
+\paragraph{Seeds and compute.} E1/E2 on Medium-sparse use 10 seeds for SAC-UTD10, SynthER and the three PGR
+variants, and 5 for the other methods. E3 uses 3 seeds per cell, and Step 4 uses 5 seeds. In total there are 115
+runs and 126 run-hours on Modal (L4 GPUs for generative methods, 4 CPU cores for SAC), costing about \$105.
+
+%=====================================================================================================
+\section{Results}
+%=====================================================================================================
+
+\subsection{E1: does synthetic replay help beyond more updates?}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{curves_e1e2.pdf}
+  \caption{Medium maze, sparse reward. Test success (IQM over seeds, 3-evaluation running mean) with 95\% bootstrap
+  bands. Every method except SAC-UTD1 makes 10 updates per environment step.}
+  \label{fig:e1curves}
+\end{figure}
+
+\begin{table}[t]
+  \caption{Medium maze, sparse reward, 50k environment steps. IQM [95\% bootstrap CI] over seeds. $P(>)$ is the
+  probability that a run of the method has a higher AUC than a SAC-UTD10 run; $p$ is a two-sided Mann--Whitney
+  test on per-seed AUC against SAC-UTD10.}
+  \label{tab:e1}
+  \centering\small
+  \begin{tabular}{lccccc}
+    \toprule
+    Method & Seeds & Final success & AUC & $P(>)$ & $p$ \\
+    \midrule
+    SAC, UTD 1               & 5  & \iqm{0.03}{0.00}{0.39} & \iqm{0.01}{0.00}{0.05} & -- & -- \\
+    PER, UTD 10              & 5  & \iqm{0.57}{0.03}{0.97} & \iqm{0.24}{0.05}{0.45} & 0.24 & 0.13 \\
+    SAC, UTD 10 (control)    & 10 & \iqm{0.90}{0.67}{1.00} & \iqm{0.40}{0.27}{0.50} & -- & -- \\
+    \midrule
+    SynthER (unguided)       & 10 & \iqm{0.96}{0.74}{1.00} & \iqm{0.46}{0.27}{0.62} & 0.58 & 0.55 \\
+    PGR, reward              & 10 & \iqm{0.96}{0.77}{1.00} & \iqm{0.41}{0.31}{0.55} & 0.57 & 0.62 \\
+    PGR, TD error            & 10 & \iqm{0.99}{0.83}{1.00} & \iqm{0.45}{0.32}{0.57} & 0.57 & 0.62 \\
+    PGR, curiosity           & 10 & \textbf{\iqm{1.00}{0.83}{1.00}} & \textbf{\iqm{0.55}{0.39}{0.66}} & \textbf{0.73} & \textbf{0.09} \\
+    \midrule
+    PGR + ensemble filter    & 5  & \iqm{1.00}{0.71}{1.00} & \iqm{0.55}{0.33}{0.63} & 0.77 & 0.11 \\
+    PGR, curiosity $-$ disagreement & 5 & \iqm{0.81}{0.61}{1.00} & \iqm{0.34}{0.17}{0.53} & 0.42 & 0.68 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{auc_seeds.pdf}
+  \caption{Per-seed AUC on the medium sparse maze (small dots), IQM (large dot) and 95\% bootstrap CI (bar). The
+  shaded band is the SAC-UTD10 control's CI.}
+  \label{fig:auc}
+\end{figure}
+
+Table~\ref{tab:e1} and Figures~\ref{fig:e1curves}--\ref{fig:auc} show the results.
+\begin{itemize}
+  \item \textbf{The update ratio matters most.} SAC at UTD 1 barely learns in 50k steps, while SAC at UTD 10 solves
+        the maze in most seeds.
+  \item \textbf{At equal UTD, only curiosity-guided PGR is clearly faster than real data alone.} It has AUC 0.55
+        versus 0.40, beats a random control run 73\% of the time, and its success curve reaches 1.0 by about 34k
+        steps, while the control is near 0.8 at 40k. The difference is not significant at 10 seeds ($p=0.09$),
+        and by 50k steps the control catches up in final success (0.90 versus 1.00).
+  \item \textbf{Prioritizing real data by TD error (PER) hurts} at this UTD.
+\end{itemize}
+H1 is therefore only \emph{partially supported}. Synthetic replay helps when it is guided by curiosity, and the
+gain is in learning speed, not in final performance.
+
+A methodological note: after 5 seeds, every generative method's final success lay above the control's (0.72 IQM).
+Five more control seeds all solved the maze, and that apparent effect disappeared. With 5 seeds, sparse-reward
+navigation results are not reliable \citep{henderson2018matters}.
+
+\subsection{E2: does the relevance signal matter, and why?}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{coverage.pdf}
+  \caption{Where the generator puts its samples (medium maze, seed 1, after 50k steps). Curiosity generates
+  across the whole maze and \emph{under}-samples the goal region the agent already visits often. Reward
+  guidance collapses onto the goal.}
+  \label{fig:coverage}
+\end{figure}
+
+\begin{table}[t]
+  \caption{What each relevance signal generates (medium sparse maze, last retrain at 50k steps, mean over 10
+  seeds). Dynamics error is the gap between the generated and the simulator's next position, in units of the
+  median real step.}
+  \label{tab:diag}
+  \centering\footnotesize\setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    Method & In walls & Rewarded syn / real & Halluc.\ rew. & Cells & Dyn.\ err. & Err.\ $>0.1$ \\
+    \midrule
+    SynthER (unguided) & 6.0\%  & 18\% / 26\% & 0.8\%  & 100\% & 4.3 & 0.04\% \\
+    PGR, reward        & 0.7\%  & 92\% / 31\% & 3.5\%  & 28\%  & 3.3 & 0.02\% \\
+    PGR, TD error      & 5.5\%  & 14\% / 31\% & 1.5\%  & 100\% & 5.0 & 0.72\% \\
+    PGR, curiosity     & 10.5\% & 2.4\% / 37\% & 0.2\% & 100\% & 5.1 & 1.38\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{mechanism.pdf}
+  \caption{Learning speed against properties of the synthetic data (medium sparse maze; one point per method).
+  The fastest learners generate the most in-wall states and the fewest rewarded transitions. Neither physical
+  validity (left) nor reward content (right) predicts learning speed.}
+  \label{fig:mechanism}
+\end{figure}
+
+In performance, the relevance signals differ only modestly (Table~\ref{tab:e1}). In what they generate, they
+differ sharply (Table~\ref{tab:diag}, Figures~\ref{fig:coverage}--\ref{fig:mechanism}).
+\begin{itemize}
+  \item \textbf{Curiosity generates away from the goal.} Once the goal is found, the agent spends much of its time
+        there (37\% of real transitions are rewarded), so the goal region becomes the \emph{least} surprising part
+        of the buffer. Only 2.4\% of curiosity samples are rewarded. The real half of each batch therefore
+        supplies the reward, and the synthetic half covers the rest of the maze.
+  \item \textbf{Reward guidance collapses.} With a third of the real buffer rewarded, the top 25\% by reward are all
+        goal transitions. 92\% of samples are rewarded, they cover 28\% of the cells, and 3.5\% carry a
+        hallucinated reward.
+  \item \textbf{Curiosity's data is the least valid.} It has the most states inside walls (10.5\%) and the most
+        transitions the simulator contradicts by more than 0.1 (1.4\%), yet it learns fastest. All generators are
+        coarse: their mean error is 3--5 times a real step.
+\end{itemize}
+H2 is \emph{supported for the data and weakly for performance}. The ranking curiosity $>$ TD $\approx$ unguided
+$\approx$ reward agrees with the PGR paper's ordering. Our diagnostics suggest that, within this range of error,
+\emph{coverage of under-visited states}, not validity or reward content, is the property that helps.
+
+\subsection{E3: difficulty $\times$ sparsity}
+
+\begin{figure}[t]
+  \centering
+  \begin{minipage}[c]{0.43\linewidth}
+    \includegraphics[width=\linewidth]{gain_heatmap.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.54\linewidth}\small
+    \begin{tabular}{llccc}
+      \toprule
+      Maze & Reward & SAC-10 & PGR & SynthER \\
+      \midrule
+      UMaze  & sparse & 0.87 & 1.00 & 1.00 \\
+      UMaze  & dense  & 1.00 & 1.00 & 1.00 \\
+      Medium & sparse & 0.90 & 1.00 & 0.96 \\
+      Medium & dense  & 0.67 & 0.67 & 0.73 \\
+      Large  & sparse & 0.13 & 0.00 & 0.00 \\
+      Large  & dense  & 0.40 & 0.51 & 0.05 \\
+      \bottomrule
+    \end{tabular}
+  \end{minipage}
+  \caption{Left: AUC gain over the SAC-UTD10 control (IQM over seeds) for curiosity-PGR and unguided SynthER.
+  Right: final success (IQM). Each cell has 3 seeds, except Medium-sparse with 10. Curves are in
+  Appendix~\ref{app:extra}.}
+  \label{fig:e3}
+\end{figure}
+
+Figure~\ref{fig:e3} maps the gain from generative replay across the grid.
+\begin{itemize}
+  \item \textbf{The benefit peaks at intermediate difficulty.} On UMaze every method solves the task within about
+        15k steps, so there is little to gain (PGR +0.06 to +0.08 AUC). On Medium, PGR gains about +0.15 AUC with
+        either reward type.
+  \item \textbf{On the hardest sparse maze, generative replay cannot help.} No generative run ever reached the goal
+        in Large-sparse, while SAC-UTD10 did in 1 of 3 seeds. At 80k steps, only 0--12\% of the generative runs'
+        real transitions were rewarded, versus 30--50\% on the smaller mazes, and only 0.15\% of curiosity
+        samples were rewarded. A generator trained on the buffer can only re-weight what the agent has already
+        seen. When the reward has not been found, there is nothing to amplify, and the synthetic half of each
+        batch dilutes the few informative real transitions.
+  \item \textbf{Dense reward partly restores the benefit, but only with guidance.} On Large-dense, PGR-curiosity
+        ends highest (0.51) and is the only method with nonzero final success in every seed. Unguided SynthER
+        collapses to 0.05, even though each of its seeds reached the goal at some point. Generation also gets worse
+        with maze size: dynamics error grows from about 2 steps on UMaze to 5--11 steps on Large, and 18\% of
+        PGR's Large-dense samples ``teleport'' further than any real step.
+\end{itemize}
+H3 is \emph{partly supported}. The benefit does peak at intermediate difficulty and turns slightly negative on the
+hardest sparse maze. The main cause there is that the reward is never discovered, not generation error: generation
+error grows, but guided generation still helps on the large \emph{dense} maze. Sparsity matters less than
+difficulty, since the Medium gains are the same for both reward types.
+
+\subsection{Step 4: curiosity minus unreliability}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\linewidth]{curves_step4.pdf}
+  \caption{Step 4 on the medium sparse maze (5 seeds for the new variants). The filter matches curiosity; the
+  penalized score is slower than the real-data control.}
+  \label{fig:step4}
+\end{figure}
+
+\begin{table}[t]
+  \caption{Step-4 generation diagnostics (medium sparse maze, last retrain). $\rho$ is the Spearman correlation
+  between ensemble disagreement and the true dynamics error of each synthetic transition.}
+  \label{tab:step4}
+  \centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{lccccccc}
+    \toprule
+    Method & AUC & In walls & Teleport & Rewarded & Dyn.\ err.\ (steps) & Err.\ $>0.1$ & $\rho$ \\
+    \midrule
+    PGR, curiosity              & 0.55 & 10.5\% & 7.1\% & 2.4\%  & 5.1 & 1.38\% & -- \\
+    + filter (drop top 20\% $u$) & 0.55 & 10.6\% & 8.1\% & 1.7\%  & 6.7 & 1.35\% & 0.16 \\
+    curiosity $-$ disagreement  & 0.34 & 6.5\%  & 2.3\% & 33.0\% & 4.8 & 1.51\% & 0.21 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The reliability-aware variants do not help (Figure~\ref{fig:step4}, Table~\ref{tab:step4}), and the diagnostics
+show why.
+\begin{itemize}
+  \item \textbf{The ensemble cannot find the bad samples.} Disagreement has a rank correlation of only 0.16--0.21
+        with the true dynamics error of a synthetic transition. Removing the 20\% most-uncertain samples therefore
+        leaves the in-wall rate (10.6\%) and the gross-error rate (1.35\%) unchanged, and learning is unchanged too.
+  \item \textbf{The penalty cancels the signal that helps.} Disagreement is highest exactly where curiosity is
+        highest: the rarely visited frontier. Subtracting it pulls generation back toward familiar,
+        goal-dominated states, and 33\% of samples become rewarded. This is the same collapse as reward guidance,
+        in milder form. The data becomes cleaner (fewer wall and teleport states), but learning is slower than with
+        curiosity and no better than the control.
+\end{itemize}
+H4 is \emph{rejected}. This negative result is consistent with E2: on PointMaze, trading frontier coverage for
+validity is a bad trade, and a 5-member ensemble is too blunt to separate ``novel'' from ``wrong''.
+
+%=====================================================================================================
+\section{Discussion}
+%=====================================================================================================
+
+\paragraph{Takeaways.}
+\begin{enumerate}
+  \item The UTD-matched control is essential. Most of the gain an unmatched comparison would attribute to
+        generative replay comes from the extra updates alone: SAC goes from AUC 0.01 at UTD 1 to 0.40 at UTD 10.
+  \item On sparse navigation, generative replay is a \emph{speed-up for a learner that already finds the reward},
+        not a fix for exploration. It helps in a middle band of difficulty and offers nothing when the reward is
+        never seen.
+  \item The relevance signal matters through \emph{what region} it makes the generator cover, rather than through
+        how accurate the samples are. Curiosity works because it is anti-correlated with what the agent already
+        over-samples.
+\end{enumerate}
+For practitioners, this suggests pairing generative replay with an exploration method on hard sparse tasks. It
+also suggests judging relevance signals by the coverage they induce, which our diagnostics make cheap to measure.
+
+\paragraph{Failure cases.}
+\begin{itemize}
+  \item On seed 7, both PGR-curiosity and SynthER never reached the goal: only 0.1\% of SynthER's real transitions
+        were rewarded. SAC-UTD10 with the same seed solved the maze. Once a generative run's early exploration
+        misses the goal, it does not recover within 50k steps.
+  \item In Large-sparse, the generative methods' AUC is exactly 0 in all seeds.
+  \item SynthER on Large-dense finds the goal and then loses it in every seed. We suspect that its in-wall and
+        teleport samples corrupt the value function far from the data, but we have not verified this.
+\end{itemize}
+
+\paragraph{Limitations.}
+\begin{itemize}
+  \item \textbf{Statistical power is limited.} The headline E1 gap has $p=0.09$ at 10 seeds, and E3 cells have
+        only 3 seeds.
+  \item \textbf{The compute budget is reduced.} Diffusion training is 10$\times$ shorter, sampling uses 32 steps,
+        and the agent runs at UTD 10, not 20. A larger budget may produce better generators, particularly on the
+        large maze.
+  \item \textbf{Random training starts change the problem.} They make exploration easier than fixed-start
+        navigation, and with fixed starts no method found the sparse goal.
+  \item \textbf{The scope is narrow.} We study one environment family with a 4-D state, use MuJoCo 3 rather than
+        the paper's 2.2, and test a single $\lambda$ for the penalized score.
+\end{itemize}
+
+%=====================================================================================================
+\section{Conclusion}
+%=====================================================================================================
+
+We re-validated Prioritized Generative Replay on sparse- and dense-reward PointMaze against a strict same-UTD
+control. Curiosity-guided generation speeds up learning at intermediate difficulty, and other relevance signals do
+not. Our simulator-checked diagnostics show that curiosity's value lies in generating under-visited states rather
+than in generating accurate ones. A reliability-aware relevance score built on ensemble disagreement fails for an
+identifiable reason: disagreement cannot separate novel transitions from wrong ones, so penalizing it removes the
+coverage that made curiosity useful. Code, configs, per-run logs and all figures are in the repository
+(Appendix~\ref{app:repro}).
+
+\begin{ack}
+\todo{acknowledgements; contribution statement for the three authors.}
+\end{ack}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+%=====================================================================================================
+\appendix
+\section{Hyperparameters}
+\label{app:hparams}
+%=====================================================================================================
+
+\begin{table}[h]
+  \caption{Hyperparameters. Values marked $^\dagger$ differ from the PGR paper's DMC configuration (shown in
+  parentheses).}
+  \centering\small
+  \begin{tabular}{lp{6.4cm}}
+    \toprule
+    \multicolumn{2}{l}{\textbf{SAC agent} (REDQ code base)} \\
+    Critics / min over & 2 / 2 \\
+    Hidden layers & 2 $\times$ 256 \\
+    Learning rate, batch size & $3\cdot10^{-4}$, 256 \\
+    Discount, Polyak & 0.99, 0.995 \\
+    Entropy & automatic temperature \\
+    Warm-up random steps & 5,000 \\
+    UTD ratio & 10$^\dagger$ (20); SAC-UTD1 baseline: 1 \\
+    \midrule
+    \multicolumn{2}{l}{\textbf{Diffusion} (EDM, residual MLP denoiser)} \\
+    Width / layers & 512$^\dagger$ (1024) / 6 \\
+    Training steps per retrain & 10,000$^\dagger$ (100,000), batch 256, lr $3\cdot10^{-4}$, cosine \\
+    Retrain every & 5,000$^\dagger$ (10,000) env steps \\
+    Samples per retrain & 100,000$^\dagger$ (1,000,000) \\
+    Sampling steps & 32$^\dagger$ (128) \\
+    Real : synthetic in a batch & 50 : 50 \\
+    Relevance top fraction / CFG dropout / guidance $w$ & 0.25 / 0.25 / 2 \\
+    \midrule
+    \multicolumn{2}{l}{\textbf{Step 4}} \\
+    Ensemble & 5 MLPs, 2 $\times$ 256, SiLU, predict $\Delta s$, 2,000 steps, lr $10^{-3}$ \\
+    Penalty $\lambda$ / filter fraction & 1.0 / 0.2 \\
+    \midrule
+    \multicolumn{2}{l}{\textbf{PER}} \\
+    $\alpha$, $\beta$ & 0.6, annealed 0.4 $\to$ 1 over 100k updates \\
+    \midrule
+    \multicolumn{2}{l}{\textbf{Environment and evaluation}} \\
+    Training length & UMaze 30k, Medium 50k, Large 80k env steps \\
+    Evaluation & 5 deterministic episodes from the fixed start every 1k steps \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Additional results}
+\label{app:extra}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{curves_e3.pdf}
+  \caption{E3 learning curves for every difficulty $\times$ sparsity cell (3 seeds each; Medium-sparse uses 10).}
+\end{figure}
+
+\begin{table}[h]
+  \caption{Generation diagnostics for E3 (last retrain, mean over seeds). Reward columns apply to sparse mazes only.}
+  \centering\small
+  \begin{tabular}{llcccc}
+    \toprule
+    Maze & Method & In walls & Teleport & Dyn.\ err.\ (steps) & Err.\ $>0.1$ \\
+    \midrule
+    UMaze-sparse  & PGR / SynthER & 0.7 / 0.2\%  & 5.6 / 1.0\%  & 2.1 / 1.7  & 0.22 / 0.00\% \\
+    UMaze-dense   & PGR / SynthER & 0.5 / 0.2\%  & 3.2 / 0.3\%  & 2.2 / 1.8  & 0.25 / 0.00\% \\
+    Medium-dense  & PGR / SynthER & 6.4 / 3.3\%  & 7.7 / 1.6\%  & 8.4 / 6.7  & 1.32 / 0.03\% \\
+    Large-sparse  & PGR / SynthER & 11.9 / 11.2\% & 10.3 / 4.7\% & 6.2 / 5.0  & 2.22 / 0.27\% \\
+    Large-dense   & PGR / SynthER & 13.4 / 6.1\% & 18.2 / 9.0\% & 11.1 / 10.4 & 3.80 / 0.95\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Reproducibility}
+\label{app:repro}
+
+Everything is in branch \texttt{pointmaze-sweep-analysis} of the project repository.
+\begin{itemize}
+  \item \textbf{Methods}: each method is a gin file plus overrides, listed in \texttt{modal\_sweep.py::METHODS}.
+        The base configs are \texttt{config/online/sac\_pointmaze.gin} and
+        \texttt{config/online/sac\_cond\_synther\_pointmaze.gin}.
+  \item \textbf{Runs}: \texttt{modal run modal\_sweep.py::wave --name w1} (and \texttt{w2}--\texttt{w4})
+        reproduces every run.
+  \item \textbf{Data}: per-run curves are in \texttt{modal\_out/sweep/data}.
+  \item \textbf{Figures and tables}: produced by \texttt{scripts/analyze.py}, \texttt{scripts/diagnose\_samples.py}
+        and \texttt{scripts/paper\_figures.py}.
+\end{itemize}
+Seeds are 0--9 (Medium-sparse) or 0--2 / 0--4 elsewhere. A Modal preemption restarts a run from scratch, so each
+curve is one uninterrupted attempt.
+
+\end{document}

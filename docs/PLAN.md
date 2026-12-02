@@ -77,3 +77,78 @@ That is ~$100–150 for W1–W3, and SAC-only runs on CPU containers are a few d
 - Modal needs a login on this machine (`modal token new`). Until then, local code and checks continue.
 - If large-rs is 0% for SAC too, swap it for a custom intermediate maze, or longer episodes (no HER, per the outline).
 - If a wave runs long, cut seeds to 3 before cutting settings.
+
+## Option (not run): path + frontier relevance (proposed Dec 1, after the main sweep)
+
+**Status:** saved as an option. Nothing has been implemented or run. Freeze the definition below before running.
+
+**Diagnosis that motivated it** (large-rs buffers at 80k steps, PGR-curiosity and SynthER, seeds 0–2):
+- 4 of 6 runs never reached the goal in any training episode, so no relevance function can help them.
+- PGR-curiosity seed 2 reached the goal in 19 of 100 training episodes (11.8% of real transitions rewarded) yet
+  scored 0 on test. Its rewarded transitions sit at the 22nd curiosity percentile, so only 1.3% of them fall in the
+  conditioning set, and only 0.4% of its synthetic samples are rewarded.
+
+**Frozen definition** (no variants):
+- G_t = sum over k >= t of 0.99^(k-t) r_k, within each real episode (episodes are a fixed length).
+- F = max(rank(curiosity), rank(G_t)), with the usual top 25% as the condition.
+- Until the goal is found, G = 0 everywhere and F reduces to curiosity.
+
+**Precedent:** the PGR paper's "return" relevance (Q(s, pi(s))); self-imitation learning (Oh et al., 2018).
+It uses only buffer data and environment reward: no goal location, maze map or evaluation information.
+
+**Hacking risk and protocol:**
+- The design is post-hoc: it came from looking at large-maze seed 2. Therefore:
+  1. Write the definition and success criteria here before running, and try no variants afterwards.
+  2. Use held-out seeds 3–5 on large-rs and large-dense-rs, with SAC-UTD10 and PGR-curiosity rerun on the same seeds.
+  3. Also run medium-rs and medium-dense-rs, and report every cell.
+  4. Ablate with return-to-go alone.
+  5. In the report, call it a diagnosis-driven hypothesis, kept separate from the pre-planned Step 4.
+- Pre-registered alternative from the outline: density-aware curiosity (curiosity / local data density).
+
+**Success criteria:**
+- On large mazes, final success and AUC above both PGR-curiosity and SAC-UTD10.
+- More rewarded and on-path synthetic samples than curiosity.
+- No drop on medium-sparse.
+
+**Cost:** about $30–40 on Modal.
+
+## Follow-up wave w5 (Dec 1): three ideas, small scale first
+
+Definitions frozen before any run. Code: `synther/online/relevance.py`, `synther/online/online_cond.py`.
+Methods are in `modal_sweep.py::METHODS`.
+
+| Method | What changes vs PGR-curiosity | Fixed settings |
+|---|---|---|
+| `pgr_pathfront` | relevance = max(rank(curiosity), rank(return-to-go)); see the option above | gamma 0.99 (the agent's), top 25%; rank = fraction of buffer strictly smaller |
+| `pgr_rtg` (ablation, tier 2) | relevance = rank(return-to-go) | same |
+| `pgr_valid` | after sampling, drop 20% of synthetic transitions with the highest max(rank(nn), rank(res)) | 20% = the Step-4 filter's budget |
+| `pgr_long` | diffusion training 50k steps per retrain instead of 10k | everything else unchanged |
+
+`pgr_valid` scores:
+- **nn**: the distance from generated s' to the nearest real s' over the position dims [0, 1], scaled by the real std. This uses which observation dims are positions, but no maze map.
+- **res**: the distance from generated s' to the mean prediction of a 5-member forward ensemble, fit on 95% of the real buffer.
+
+Offline check of `pgr_valid` on saved dumps, run before the wave:
+- in-wall 6.5% → 0.15% (medium), 15.2% → 6.8% (large dense), 13.5% → 4.7% (large sparse);
+- simulator error > 0.1 falls to about 0%.
+- Real-calibrated thresholds (99th percentile) were tried first and rejected 50–90% of samples, so a fixed budget is used.
+
+**Waves:**
+- **w5a** (reportable on its own): medium-rs, seeds 0–2, for `pgr_valid`, `pgr_pathfront` and `pgr_long`. Compared with the existing 10 seeds of PGR-curiosity and SAC-UTD10.
+- **w5b**:
+  - large-rs, held-out seeds 3–5: `pgr_pathfront`, `pgr_curiosity`, `sac_utd10`;
+  - large-dense-rs, seeds 0–2: `pgr_valid`, `pgr_long`, compared with the E3 runs on the same seeds.
+- **Tier 2** (only if time allows): more seeds, the `pgr_rtg` ablation, and large-dense for `pgr_pathfront`.
+
+**Success criteria:**
+- **`pgr_valid`**:
+  - in-wall and bad-dynamics rates clearly below PGR-curiosity;
+  - learning: medium no worse than PGR-curiosity, and large-dense AUC above PGR-curiosity.
+  - If invalid samples drop but learning does not change, that is evidence that validity doesn't matter here, which is itself a result.
+- **`pgr_long`**: lower diffusion loss and fewer invalid samples than 10k steps; AUC no worse on medium and better on large-dense.
+- **`pgr_pathfront`**: as in the option above.
+  - With 3 seeds per cell, all of these are directional results, not significance tests.
+
+**Cost estimate:**
+- w5a: about $12 and about 2 h of wall-clock.
+- w5b: about $30 and about 4–5 h, limited by the 10-GPU cap.

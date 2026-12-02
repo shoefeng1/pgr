@@ -21,7 +21,7 @@ from synther.diffusion.utils import construct_diffusion_model
 from synther.device import get_device, set_device
 from synther.online.dmc_env import ClipToActionSpace, LegacyStepAPI, make_env
 from synther.online.redq_rlpd_agent import REDQRLPDCondAgent
-from synther.online.relevance import ForwardEnsemble, Relevance
+from synther.online.relevance import ForwardEnsemble, Relevance, ValidityFilter, episode_return_to_go
 
 
 @gin.configurable
@@ -76,8 +76,13 @@ def redq_sac(
         # relevance signal for conditioning (synther/online/relevance.py)
         relevance='curiosity',
         relevance_penalty=1.0,      # lambda for 'curiosity_penalized'
-        # post-hoc filter: drop this fraction of synthetic transitions with the highest ensemble disagreement
+        # post-hoc filter: drop this fraction of synthetic transitions, ranked by
+        #   filter_mode='disagreement': forward-ensemble disagreement (Step 4)
+        #   filter_mode='validity':     max(rank(distance of s' to nearest real s' over validity_dims),
+        #                                   rank(|s' - forward-model prediction|))   (ValidityFilter)
         filter_frac=0.0,
+        filter_mode='disagreement',
+        validity_dims=None,         # state dims for the nearest-real-state test (None = all)
         ensemble_size=5,
         ensemble_steps=2000,
         # prioritized replay on real data (real-data-only baseline)
@@ -168,7 +173,12 @@ def redq_sac(
                               utd_ratio, num_Q, num_min, q_target_mode,
                               policy_update_delay, per=per)
     assert not (per and not disable_diffusion), "PER is implemented for the real-data-only baseline"
-    need_ensemble = relevance == 'curiosity_penalized' or filter_frac > 0
+    assert filter_mode in ('disagreement', 'validity'), filter_mode
+    need_ensemble = relevance == 'curiosity_penalized' or (filter_frac > 0 and filter_mode == 'disagreement')
+    # discounted return-to-go of each real transition within its episode (for 'path_frontier' / 'return_to_go');
+    # filled when an episode ends, so the episode in progress at a retrain still has 0 here
+    agent.rtg_buf = np.zeros(agent.replay_buffer.max_size, dtype=np.float32)
+    ep_start = agent.replay_buffer.ptr
 
     # set up diffusion model
     diff_dims = obs_dim + act_dim + 1 + obs_dim
@@ -207,6 +217,11 @@ def redq_sac(
         if d or (ep_len == max_ep_len):
             # store episode return and length to logger
             logger.store(EpRet=ep_ret, EpLen=ep_len)
+            ep_end = agent.replay_buffer.ptr
+            if ep_end > ep_start:   # (the replay buffer is far larger than any run, so it never wraps here)
+                agent.rtg_buf[ep_start:ep_end] = episode_return_to_go(agent.replay_buffer.rews_buf[ep_start:ep_end],
+                                                                      gamma)
+            ep_start = ep_end
             # reset environment
             o, r, d, ep_ret, ep_len = env.reset(), 0, False, 0, 0
 
@@ -244,10 +259,20 @@ def redq_sac(
                                                                                             cfg_scale=cfg_scale)
             syn_disagreement = ensemble.disagreement(observations, actions) if ensemble is not None else None
             kept = np.ones(len(observations), dtype=bool)
-            if filter_frac > 0:
+            validity = {}
+            if filter_frac > 0 and filter_mode == 'disagreement':
                 # Post-hoc filter: drop the synthetic transitions the dynamics ensemble is least sure about.
                 kept = syn_disagreement <= np.quantile(syn_disagreement, 1 - filter_frac)
                 print(f'Filter: keeping {kept.sum()} / {len(kept)} synthetic transitions')
+            elif filter_frac > 0 and filter_mode == 'validity':
+                # Post-hoc filter: drop the synthetic transitions least like real ones (off the real state
+                # manifold, or inconsistent with a forward model fit on real data).
+                vf = ValidityFilter(agent.replay_buffer, obs_dim, act_dim, device=device, k=ensemble_size,
+                                    steps=ensemble_steps, nn_dims=validity_dims)
+                kept, nn_d, res = vf(observations, actions, next_observations, budget=filter_frac)
+                validity = dict(syn_nn_dist=nn_d, syn_fwd_residual=res)
+                print(f'Validity filter: keeping {kept.sum()} / {len(kept)} synthetic transitions '
+                      f'(forward-model loss {vf.loss:.4f})')
 
             if dump_samples:
                 # Snapshot of synthetic vs. real data for offline diagnostics (scripts/diagnose_samples.py).
@@ -263,8 +288,10 @@ def redq_sac(
                     real_next_obs=agent.replay_buffer.obs2_buf[:n_real],
                     real_relevance=cond_distri.irews_buf[:n_real],
                     top_frac_idx=cond_distri.top_frac_indices,
-                    relevance=relevance, filter_frac=filter_frac, kept=kept,
+                    relevance=relevance, filter_frac=filter_frac, filter_mode=filter_mode, kept=kept,
+                    real_rtg=agent.rtg_buf[:n_real],
                     **({} if syn_disagreement is None else dict(syn_disagreement=syn_disagreement)),
+                    **validity,
                 )
                 print(f'Saved diagnostic samples to {dump_path}')
 

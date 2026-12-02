@@ -137,3 +137,15 @@ Newest entries at the bottom. Times are local (ET). Plan: `docs/PLAN.md`.
 - 05:14 All runs finished (115 runs, 125.6 run-hours); Modal app stopped. Final spend ≈ $104.5 (Dec $98.47 + Nov $6.02) of $261.
 - 05:30 Final `analyze.py` + `diagnose_samples.py` into `figures/sweep`. Per-seed AUC vs SAC-UTD10 (medium-rs, 10 seeds): PGR-curiosity P(improvement) 0.73, MWU p = 0.09; SynthER/TD/reward ≈ 0.57 (no gain). E3: PGR gain peaks on medium (+0.15 AUC), none on large sparse (no generative run reached the goal). Step 4 negative: filter = curiosity, penalized worse than SAC (ρ(disagreement, error) 0.16–0.21).
 - 05:45 Wrote `docs/ANALYSIS.md`; RESULTS.md now points to it. Git-ignored `modal_out/sweep/results/` (2.7 GB). Per user request, committed to a new branch and pushed.
+- 07:30 Drafted the final report (`docs/report/report.tex` → `report.pdf`, NeurIPS 2024 style used for format only, preprint mode, 12 pages incl. appendix) and the poster (`docs/poster/poster.tex` → `poster.pdf`, 48×36 in) against the course evaluation criteria. New figures from `scripts/paper_figures.py` → `figures/paper/` (method schematic, coverage maps, per-seed AUC, mechanism scatter). Local TeX lacks `environ`/`grfext`: a 4-line `environ.sty` shim sits next to the report; the poster clears `\@curroptions`. Not committed yet.
+- Dec 1: saved 'path + frontier relevance' as an unrun option in docs/PLAN.md, with a frozen definition and anti-hacking protocol.
+- Dec 1 (afternoon): implemented the three follow-ups:
+  - `path_frontier` / `return_to_go` relevance (rtg_buf filled at episode end);
+  - `ValidityFilter` (filter_mode='validity');
+  - `pgr_long` (50k diffusion steps).
+  Local CPU smoke tests pass for all; the validity filter now drops exactly its 20% budget (tie fix).
+  Found that PGR conditions on the relevance VALUE (continuous), drawing conditions from the top 25% at
+  sampling. The report and poster describe it as a binary label; to be corrected.
+- Dec 1: w5a + w5b launched. Modal started the w5b large runs first (9 GPU) plus pgr_valid medium s0; the other 8 w5a runs and the 3 pgr_long large-dense runs are queued behind the 10-GPU cap. First retrains are clean for all started runs (validity filter keeps 80000/100000).
+- Dec 1: per user request, cancelled the 3 queued w5b calls for pgr_long on large-dense-rs s0-2 (fc-...7YQZ, ...82R3, ...875D; identified by spawn order, no logs = not started) so the queued w5a medium runs get the next free GPUs. Relaunch later with: modal run --detach modal_sweep.py::wave --envs pointmaze-large-dense-rs --methods pgr_long --seeds 0,1,2
+- 20:05 w5 status: large runs at 73-79/80 epochs. large-rs pathfront: synthetic rewarded 27%/49% on goal-finding seeds (curiosity 1-5%) but 0 test success so far; seed 5 has 4.7% hallucinated rewards. medium pgr_valid s0 done (1.00). Medium pathfront/long still queued. pgr_long large-dense never started (cancel confirmed). Spend ≈ $124.6 total.

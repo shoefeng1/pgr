@@ -46,10 +46,13 @@ from synther.online.maze_env import GOAL_RADIUS, MAZES, goal_xy, in_wall, parse_
 
 METHOD_LABELS = {"synther": "SynthER (unguided)", "pgr_curiosity": "PGR (curiosity)", "pgr_td": "PGR (TD error)",
                  "pgr_reward": "PGR (reward)", "pgr_filter": "PGR + ensemble filter",
-                 "pgr_penalized": "PGR (curiosity − λ·disagreement)"}
+                 "pgr_penalized": "PGR (curiosity − λ·disagreement)", "pgr_valid": "PGR + validity filter",
+                 "pgr_pathfront": "PGR (path + frontier)", "pgr_long": "PGR (5× diffusion training)",
+                 "pgr_rtg": "PGR (return-to-go)"}
 # Same method -> color mapping as scripts/analyze.py
 METHOD_COLORS = {"pgr_curiosity": "#f47230", "synther": "#00b894", "pgr_reward": "#f2a600", "pgr_td": "#ee7fac",
-                 "pgr_filter": "#6a4ce2", "pgr_penalized": "#ec4647"}
+                 "pgr_filter": "#6a4ce2", "pgr_penalized": "#ec4647", "pgr_valid": "#8f5a00",
+                 "pgr_pathfront": "#00a3c4", "pgr_long": "#b0407e", "pgr_rtg": "#5c5b57"}
 METHOD_LS = {}
 BLUES = LinearSegmentedColormap.from_list(
     "blues", ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"])

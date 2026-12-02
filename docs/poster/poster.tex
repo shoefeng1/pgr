@@ -1,0 +1,205 @@
+% 48 x 36 in landscape poster. Uses only standard packages (no tikzposter/beamerposter needed).
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage{fix-cm}
+\usepackage[T1]{fontenc}
+\usepackage[scaled]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[paperwidth=48in,paperheight=36in,margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+
+\graphicspath{{../../figures/paper/}{../../figures/sweep/}}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+\definecolor{ink}{HTML}{2B2B29}
+\definecolor{muted}{HTML}{6D6C67}
+\definecolor{accent}{HTML}{184F95}
+\definecolor{accentlight}{HTML}{DBE9FB}
+\definecolor{warm}{HTML}{F47230}
+\definecolor{warmlight}{HTML}{FDE6D8}
+\definecolor{rule}{HTML}{C9C8C2}
+\color{ink}
+
+% body text size
+\newcommand{\bodysize}{\fontsize{34}{44}\selectfont}
+\newcommand{\smallsize}{\fontsize{27}{34}\selectfont}
+
+% section header: colored bar with white title
+\newcommand{\header}[1]{%
+  \par\vspace{0.9em}%
+  \colorbox{accent}{\parbox{\dimexpr\linewidth-2\fboxsep}{\vspace{0.25em}%
+    \fontsize{44}{52}\selectfont\bfseries\color{white}#1\vspace{0.25em}}}%
+  \par\vspace{0.5em}}
+
+% takeaway callout
+\newcommand{\callout}[1]{%
+  \par\vspace{0.4em}%
+  \fcolorbox{warm}{warmlight}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\vspace{0.3em}%
+    \bodysize\bfseries #1\vspace{0.3em}}}%
+  \par\vspace{0.4em}}
+
+\newcommand{\fig}[2][\linewidth]{\begin{center}\includegraphics[width=#1]{#2}\end{center}}
+\newcommand{\figcap}[1]{{\smallsize\color{muted}#1\par}}
+
+% TinyTeX here lacks grfext.sty; epstopdf-base (loaded by pdftex.def at \begin{document}) only needs it when
+% stale package options are left in \@curroptions, so clear them.
+\makeatletter\let\@curroptions\@empty\makeatother
+
+\begin{document}
+\bodysize
+
+%------------------------------------------------------------------ title band
+\colorbox{accentlight}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+  \vspace{0.6em}
+  \begin{minipage}[c]{0.78\linewidth}
+    {\fontsize{96}{108}\selectfont\bfseries\color{accent} When Is Generative Replay Useful?\par}
+    \vspace{0.3em}
+    {\fontsize{46}{56}\selectfont Relevance, difficulty and reliability in Prioritized Generative Replay\par}
+    \vspace{0.5em}
+    {\fontsize{38}{46}\selectfont Claire Xu \quad Alan Ramirez \quad Bowen Jiang
+      \quad{\color{muted}$\cdot$ Carnegie Mellon University $\cdot$ 10-703 Deep RL, Fall 2026}\par}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.2\linewidth}\raggedleft
+    {\fontsize{30}{38}\selectfont\color{muted}
+      115 runs $\cdot$ 126 GPU/CPU hours\\
+      PointMaze (MuJoCo 3)\\
+      IQM $\pm$ 95\% bootstrap CI\par}
+  \end{minipage}
+  \vspace{0.6em}}}
+
+\vspace{0.8em}
+
+%------------------------------------------------------------------ four columns
+\begin{minipage}[t]{0.235\linewidth}
+\header{1. Motivation}
+Agents that make many updates per environment step overfit their small replay buffer.
+\textbf{Generative replay} trains a diffusion model on the buffer and adds synthetic transitions.
+
+\textbf{PGR} [Wang et al., ICLR 2025] conditions the generator on a \emph{relevance} score
+(curiosity) to generate more of the ``useful'' data.
+
+\textbf{Open questions:}
+\begin{itemize}\setlength{\itemsep}{0.2em}
+  \item Is the gain from the \emph{data}, or just from the extra updates?
+  \item Does the relevance signal matter?
+  \item When does it help: easy or hard tasks, sparse or dense reward?
+  \item Curiosity is high exactly where the generator is \emph{least reliable}. Can we fix that?
+\end{itemize}
+
+\header{2. Method}
+\fig{method.pdf}
+\textbf{Relevance $F(s,a,r,s')$}: the diffusion model is conditioned on $F$, then samples with conditions
+drawn from the top 25\% of scores (guidance $w=2$):
+\begin{itemize}\setlength{\itemsep}{0.1em}
+  \item \textbf{Curiosity} (ICM forward error), the PGR default
+  \item \textbf{TD error} $|y-\bar Q(s,a)|$ and \textbf{reward} $r$
+  \item \textbf{Unguided} ($w=0$): SynthER
+  \item \textbf{New:} curiosity $-$ ensemble disagreement, $z(F_{\text{cur}})-z(u)$, and a filter that drops the
+        20\% of samples with the highest $u$
+\end{itemize}
+
+\header{3. Setup}
+\begin{itemize}\setlength{\itemsep}{0.1em}
+  \item PointMaze: \textbf{UMaze / Medium / Large} $\times$ \textbf{sparse / dense} reward
+  \item Train from random start cells; test from the fixed start
+  \item \textbf{Every method uses 10 updates per env step}, including the real-data control (SAC-UTD10)
+  \item Baselines: SAC UTD 1, SAC UTD 10, PER, SynthER
+  \item Simulator-checked diagnostics: in-wall states, hallucinated rewards, coverage, \textbf{dynamics error}
+        (replay $(s,a)$ in MuJoCo)
+\end{itemize}
+\end{minipage}\hfill
+%
+\begin{minipage}[t]{0.235\linewidth}
+\header{E1. More data, or just more updates?}
+\fig{curves_e1e2.pdf}
+\figcap{Medium maze, sparse reward. Test success, IQM over seeds, 95\% CI bands.}
+\fig{auc_seeds.pdf}
+\figcap{Learning speed (AUC) per seed. The shaded band is the SAC-UTD10 control's 95\% CI.}
+
+\vspace{0.3em}
+{\smallsize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcc}
+  \toprule
+  10 seeds & AUC (IQM) & P(beats control) \\
+  \midrule
+  SAC UTD 1 & 0.01 & -- \\
+  SAC UTD 10 (control) & 0.40 & -- \\
+  SynthER (unguided) & 0.46 & 0.58 \\
+  PGR (TD error / reward) & 0.45 / 0.41 & 0.57 \\
+  \textbf{PGR (curiosity)} & \textbf{0.55} & \textbf{0.73} ($p{=}0.09$) \\
+  \bottomrule
+\end{tabular*}\par}
+
+\callout{Extra updates explain most of the gain (0.01 $\to$ 0.40). On top of that, only
+curiosity-guided generation learns faster, and the difference is suggestive, not significant. Final success
+converges.}
+\end{minipage}\hfill
+%
+\begin{minipage}[t]{0.235\linewidth}
+\header{E2. Why curiosity? Look at the data}
+\fig{coverage.pdf}
+\figcap{Next-state density after 50k steps (goal = dashed circle).}
+\begin{itemize}\setlength{\itemsep}{0.15em}
+  \item Agents camp at the goal (37\% of real data is rewarded), so the goal is \emph{unsurprising}.
+        \textbf{Curiosity generates away from it} (2.4\% rewarded).
+  \item \textbf{Reward guidance collapses} onto the goal: 92\% rewarded, 28\% of cells covered.
+\end{itemize}
+\fig{mechanism.pdf}
+\figcap{Curiosity makes the \emph{least valid} data (10.5\% of states in walls) yet learns fastest.}
+
+\callout{What helps is coverage of under-visited states, not accuracy or reward content.}
+
+\header{E3. When does it help?}
+\begin{minipage}[c]{0.52\linewidth}
+  \includegraphics[width=\linewidth]{gain_heatmap.pdf}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.45\linewidth}\smallsize
+  AUC gain over the same-UTD control.\\[0.4em]
+  \textbf{Medium:} +0.15\\
+  \textbf{Easy:} saturated\\
+  \textbf{Large sparse:} the goal is never found, so there is nothing to amplify\\
+  \textbf{Large dense:} PGR 0.51 vs SAC 0.40; SynthER collapses (0.05)
+\end{minipage}
+\end{minipage}\hfill
+%
+\begin{minipage}[t]{0.235\linewidth}
+\header{Step 4. Curiosity $-$ unreliability}
+\textbf{Idea:} discount transitions the generator is likely to get wrong, measured by the disagreement $u$ of a
+5-member forward ensemble.
+\fig{curves_step4.pdf}
+{\smallsize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc}
+  \toprule
+  & AUC & In walls & Rewarded \\
+  \midrule
+  Curiosity & 0.55 & 10.5\% & 2.4\% \\
+  + filter (drop top 20\% $u$) & 0.55 & 10.6\% & 1.7\% \\
+  Curiosity $-$ disagreement & 0.34 & 6.5\% & 33\% \\
+  \bottomrule
+\end{tabular*}\par}
+\begin{itemize}\setlength{\itemsep}{0.15em}
+  \item Disagreement barely tracks true error (\textbf{Spearman $\rho \approx 0.2$}), so the filter removes
+        nothing harmful.
+  \item The penalty removes the frontier and collapses generation toward the goal, as reward guidance does.
+\end{itemize}
+\callout{Negative result: ``novel'' and ``wrong'' cannot be separated by a small ensemble, and trading
+coverage for validity hurts.}
+
+\header{Takeaways}
+\begin{enumerate}\setlength{\itemsep}{0.2em}
+  \item \textbf{Always compare at equal UTD.} Most of the apparent benefit is the extra updates.
+  \item Generative replay \textbf{speeds up a learner that already finds the reward}. It is not an
+        exploration method.
+  \item Choose relevance signals by the \textbf{coverage} they induce.
+\end{enumerate}
+{\smallsize\color{muted}
+\textbf{Limitations:} 3--10 seeds per cell; diffusion budget reduced 10$\times$ and UTD 10 instead of 20; one
+environment family; random training starts.\par}
+\end{minipage}
+
+\end{document}

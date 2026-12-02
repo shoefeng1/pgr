@@ -1,0 +1,83 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/<workspace>/main/ap-NOemKHVtAP3iMVs3Khe4HR
+✓ Created objects.
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU 
+│   Stuff\DeepRL\pgr\modal_sweep.py
+├── ✓ Uploaded C:\Users\Alan Ramiez\Documents\CMU Stuff\DeepRL\pgr
+├── ✓ Created Function run_gpu.
+├── ✓ Created Function run_cpu.
+│   └── ⚠ Non-preemptible functions are billed at 3.0x the list rate for CPU 
+│       and Memory.
+├── ✓ Created Function finished.
+└── ✓ Created Function orchestrate.
+15 runs handed to orchestrator (call fc-01M8SXV38S9TQSK9WACFS423S2), tag=v2. Its report is written to logs/v2/orchestrator_<time>.txt on the volume.
+15 requested, 0 already finished, launching 15
+[pointmaze-large-rs__sac_utd10__s3] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 3 redq_sac.epochs = 80 --log_dir v2__sac_utd10__s3 --results_folder /tmp/results/v2/pointmaze-large-rs/sac_utd10__s3 --device cpu
+[pointmaze-large-rs__pgr_pathfront__s3] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'path_frontier' redq_sac.seed = 3 redq_sac.epochs = 80 --log_dir v2__pgr_pathfront__s3 --results_folder /tmp/results/v2/pointmaze-large-rs/pgr_pathfront__s3 --device cuda
+[pointmaze-large-rs__sac_utd10__s5] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 5 redq_sac.epochs = 80 --log_dir v2__sac_utd10__s5 --results_folder /tmp/results/v2/pointmaze-large-rs/sac_utd10__s5 --device cpu
+[pointmaze-large-rs__sac_utd10__s4] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_pointmaze.gin --gin_params redq_sac.utd_ratio = 10 redq_sac.seed = 4 redq_sac.epochs = 80 --log_dir v2__sac_utd10__s4 --results_folder /tmp/results/v2/pointmaze-large-rs/sac_utd10__s4 --device cpu
+[pointmaze-large-rs__pgr_pathfront__s4] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'path_frontier' redq_sac.seed = 4 redq_sac.epochs = 80 --log_dir v2__pgr_pathfront__s4 --results_folder /tmp/results/v2/pointmaze-large-rs/pgr_pathfront__s4 --device cuda
+[pointmaze-large-rs__pgr_pathfront__s5] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.relevance = 'path_frontier' redq_sac.seed = 5 redq_sac.epochs = 80 --log_dir v2__pgr_pathfront__s5 --results_folder /tmp/results/v2/pointmaze-large-rs/pgr_pathfront__s5 --device cuda
+[pointmaze-large-rs__pgr_curiosity__s3] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 3 redq_sac.epochs = 80 --log_dir v2__pgr_curiosity__s3 --results_folder /tmp/results/v2/pointmaze-large-rs/pgr_curiosity__s3 --device cuda
+[pointmaze-large-rs__pgr_curiosity__s4] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 4 redq_sac.epochs = 80 --log_dir v2__pgr_curiosity__s4 --results_folder /tmp/results/v2/pointmaze-large-rs/pgr_curiosity__s4 --device cuda
+[pointmaze-large-rs__pgr_curiosity__s5] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 5 redq_sac.epochs = 80 --log_dir v2__pgr_curiosity__s5 --results_folder /tmp/results/v2/pointmaze-large-rs/pgr_curiosity__s5 --device cuda
+[pointmaze-large-dense-rs__pgr_valid__s0] python synther/online/online_cond.py --env pointmaze-large-dense-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.filter_mode = 'validity' redq_sac.validity_dims = [0, 1] redq_sac.seed = 0 redq_sac.epochs = 80 --log_dir v2__pgr_valid__s0 --results_folder /tmp/results/v2/pointmaze-large-dense-rs/pgr_valid__s0 --device cuda
+[pointmaze-large-dense-rs__pgr_valid__s1] python synther/online/online_cond.py --env pointmaze-large-dense-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.filter_mode = 'validity' redq_sac.validity_dims = [0, 1] redq_sac.seed = 1 redq_sac.epochs = 80 --log_dir v2__pgr_valid__s1 --results_folder /tmp/results/v2/pointmaze-large-dense-rs/pgr_valid__s1 --device cuda
+[pointmaze-large-dense-rs__pgr_valid__s2] python synther/online/online_cond.py --env pointmaze-large-dense-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.filter_frac = 0.2 redq_sac.filter_mode = 'validity' redq_sac.validity_dims = [0, 1] redq_sac.seed = 2 redq_sac.epochs = 80 --log_dir v2__pgr_valid__s2 --results_folder /tmp/results/v2/pointmaze-large-dense-rs/pgr_valid__s2 --device cuda
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+WARNING: Logs may not be continuous
+Container terminated due to preemption. For more details, see https://modal.com/docs/guide/preemption
+OK   pointmaze-large-rs__pgr_pathfront__s3               119.7 min
+[pointmaze-large-dense-rs__pgr_long__s0] python synther/online/online_cond.py --env pointmaze-large-dense-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params REDQCondTrainer.train_num_steps = 50000 redq_sac.seed = 0 redq_sac.epochs = 80 --log_dir v2__pgr_long__s0 --results_folder /tmp/results/v2/pointmaze-large-dense-rs/pgr_long__s0 --device cuda
+[modal-client] 2026-12-02T01:08:03+0000 Received a cancellation signal while processing input ('in-01M8SXV7YXXDP2AKYVWRN92NZM:1796166492140-0',)
+[modal-client] 2026-12-02T01:08:03+0000 Successfully canceled input ('in-01M8SXV7YXXDP2AKYVWRN92NZM:1796166492140-0',)
+[pointmaze-large-dense-rs__pgr_long__s1] python synther/online/online_cond.py --env pointmaze-large-dense-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params REDQCondTrainer.train_num_steps = 50000 redq_sac.seed = 1 redq_sac.epochs = 80 --log_dir v2__pgr_long__s1 --results_folder /tmp/results/v2/pointmaze-large-dense-rs/pgr_long__s1 --device cuda
+[modal-client] 2026-12-02T01:08:06+0000 Received a cancellation signal while processing input ('in-01M8SXV82YFDK0X1CC799DZ654:1796166492272-0',)
+[modal-client] 2026-12-02T01:08:06+0000 Successfully canceled input ('in-01M8SXV82YFDK0X1CC799DZ654:1796166492272-0',)
+[pointmaze-large-dense-rs__pgr_long__s2] python synther/online/online_cond.py --env pointmaze-large-dense-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params REDQCondTrainer.train_num_steps = 50000 redq_sac.seed = 2 redq_sac.epochs = 80 --log_dir v2__pgr_long__s2 --results_folder /tmp/results/v2/pointmaze-large-dense-rs/pgr_long__s2 --device cuda
+[modal-client] 2026-12-02T01:08:09+0000 Received a cancellation signal while processing input ('in-01M8SXV87FSEHGSYHN52VCC6ED:1796166492416-0',)
+[modal-client] 2026-12-02T01:08:09+0000 Successfully canceled input ('in-01M8SXV87FSEHGSYHN52VCC6ED:1796166492416-0',)
+[pointmaze-large-rs__pgr_curiosity__s5] python synther/online/online_cond.py --env pointmaze-large-rs --gin_config_files config/online/sac_cond_synther_pointmaze.gin --gin_params redq_sac.seed = 5 redq_sac.epochs = 80 --log_dir v2__pgr_curiosity__s5 --results_folder /tmp/results/v2/pointmaze-large-rs/pgr_curiosity__s5 --device cuda
+OK   pointmaze-large-rs__pgr_pathfront__s4               121.4 min
+OK   pointmaze-large-rs__pgr_pathfront__s5               121.6 min
+OK   pointmaze-large-rs__pgr_curiosity__s3               119.8 min
+OK   pointmaze-large-rs__pgr_curiosity__s4               121.6 min

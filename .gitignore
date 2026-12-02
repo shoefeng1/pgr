@@ -172,3 +172,11 @@ cython_debug/
 
 # Synthetic-sample dumps and checkpoints from the Modal sweep (2.7 GB); regenerate or fetch from the pgr-sweep volume
 modal_out/sweep/results/
+
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.out
+*.synctex.gz
+docs/**/*.log
