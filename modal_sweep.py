@@ -118,6 +118,31 @@ def _run(env, method, seed, tag, epochs, device, extra):
     vol_data = f"/vol/data/{env}/{env}_s{log_name}"
     vol_results = f"/vol/results/{tag}/{env}/{method}__s{seed}"
     vol_logs = f"/vol/logs/{tag}"
+
+    # Never run the same (env, method, seed) twice: a relaunched or restarted orchestrator must not overwrite
+    # a finished run, or a copy that another call is still running. A preemption retry of THIS call keeps the
+    # same function-call id, so it is allowed to continue.
+    vol.reload()
+    done_json = os.path.join(vol_logs, f"{run}.json")
+    if tag != "check" and os.path.exists(done_json):   # `check` is a code test: always rerun it
+        with open(done_json) as f:
+            prev = json.load(f)
+        if prev.get("exit_code") == 0:
+            print(f"[{run}] already finished cleanly; skipping", flush=True)
+            return dict(prev, skipped="already finished", tail="")
+    me = modal.current_function_call_id() or ""
+    claim = os.path.join(vol_logs, f"{run}.claim")
+    if tag != "check" and os.path.exists(claim):
+        with open(claim) as f:
+            owner = json.load(f)
+        if owner.get("call_id") != me and time.time() - owner.get("time", 0) < TIMEOUT_H * 3600:
+            print(f"[{run}] already being run by call {owner.get('call_id')}; skipping", flush=True)
+            return dict(run=run, tag=tag, exit_code=0, seconds=0, skipped="running elsewhere", tail="")
+    os.makedirs(vol_logs, exist_ok=True)
+    with open(claim, "w") as f:
+        json.dump(dict(call_id=me, time=time.time()), f)
+    vol.commit()
+
     for d in (local_results, vol_data, vol_results, vol_logs):
         os.makedirs(d, exist_ok=True)
 
@@ -193,7 +218,9 @@ def finished(tag: str) -> list:
     return _finished_runs(tag)
 
 
-@app.function(volumes={"/vol": vol}, timeout=24 * 3600, cpu=0.25, memory=512)
+# nonpreemptible: a preempted orchestrator restarts from the top and would spawn the whole wave again
+# (this happened to w5a); 0.25 CPU at the 3x rate is a few cents a day.
+@app.function(volumes={"/vol": vol}, timeout=24 * 3600, cpu=0.25, memory=512, nonpreemptible=True)
 def orchestrate(jobs: list, tag: str = TAG, epochs: int = 0, extra: list = ()) -> str:
     """Runs remotely and owns the whole wave. With `modal run --detach`, only the LAST function triggered by the
     local entrypoint survives a local disconnect, so the wave is spawned from here, not from the laptop."""
@@ -220,8 +247,8 @@ def _launch(jobs, tag, epochs=0, extra=()):
     for job, c in zip(jobs, calls):
         try:
             r = c.get()
-            status = "OK  " if r["exit_code"] == 0 else "FAIL"
-            lines.append(f"{status} {r['run']:<50} {r['seconds'] / 60:6.1f} min")
+            status = "SKIP" if r.get("skipped") else ("OK  " if r["exit_code"] == 0 else "FAIL")
+            lines.append(f"{status} {r['run']:<50} {r['seconds'] / 60:6.1f} min {r.get('skipped', '')}")
             if r["exit_code"] != 0:
                 lines.append(r["tail"][-1500:])
         except Exception as e:  # container crash / timeout
