@@ -3,6 +3,7 @@
 Usage (from the repo root):
     python scripts/plot_midpoint.py                 # TAG=midpoint, all envs found
     python scripts/plot_midpoint.py --tag midpoint --out figures/midpoint
+    python scripts/plot_midpoint.py --tag midpoint --methods sac_utd10,synther --envs pointmaze-medium-rs
 
 Reads   synther/REDQ/data/<env>/<env>_s<tag>__<method>__s<seed>/progress.txt
 Writes  <out>/curves.png, <out>/curves.pdf   one panel per env, mean ± standard error over seeds
@@ -27,21 +28,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-# Fixed method -> color/linestyle mapping (color follows the method, never its rank).
-METHODS = {
-    "sac_utd1":      dict(label="SAC (UTD 1)",                 color="#2a78d6", ls="-"),
-    "sac_utd10":     dict(label="SAC (UTD 10, real only)",     color="#eb6834", ls="--"),
-    "synther":       dict(label="SynthER (unguided)",          color="#1baf7a", ls="-."),
-    "pgr_curiosity": dict(label="PGR (curiosity)",             color="#eda100", ls=":"),
-    "sac_utd20":     dict(label="SAC (UTD 20, real only)",     color="#8a5a00", ls="--"),
-    "pgr_return":    dict(label="PGR (return)",                color="#7f7f7f", ls=":"),
-    "pgr_td_error":  dict(label="PGR (TD error)",              color="#4d4d4d", ls=":"),
-    "pgr_q_disagreement": dict(label="PGR (Q disagreement)",   color="#d43d8f", ls="-"),
-    "pgr_rnd":       dict(label="PGR (RND)",                   color="#7b4fd6", ls="-"),
-    "pgr_rnd_xy":    dict(label="PGR (RND, x-y)",              color="#7b4fd6", ls="--"),
-    "pgr_knn":       dict(label="PGR (kNN novelty)",           color="#0f9ab0", ls="-"),
-    "pgr_knn_xy":    dict(label="PGR (kNN novelty, x-y)",      color="#0f9ab0", ls="--"),
-}
+from method_styles import METHODS, ordered, style  # noqa: E402  (scripts/ is on sys.path when run as a script)
 TEXT = "#3b3b38"
 GRID = "#e4e3de"
 
@@ -80,7 +67,7 @@ def align(seeds):
 def summarize(runs, last_k=3):
     rows = []
     for env in sorted(runs):
-        for method in [m for m in METHODS if m in runs[env]] + [m for m in runs[env] if m not in METHODS]:
+        for method in ordered(runs[env]):
             seeds = runs[env][method]
             steps, R = align(seeds)
             final = R[:, -last_k:].mean(axis=1)
@@ -102,18 +89,19 @@ def summarize(runs, last_k=3):
 
 def plot(runs, out):
     envs = sorted(runs)
-    fig, axes = plt.subplots(1, len(envs), figsize=(4.2 * len(envs), 3.3), squeeze=False)
+    fig, axes = plt.subplots(1, len(envs), figsize=(max(5.5, 4.2 * len(envs)), 3.6), squeeze=False)
     for ax, env in zip(axes[0], envs):
-        for method, style in METHODS.items():
-            if method not in runs[env]:
-                continue
+        n_seeds = []
+        for method in ordered(runs[env]):
+            st = style(method)
             steps, R = align(runs[env][method])
+            n_seeds.append(len(R))
             mean = R.mean(axis=0)
             se = R.std(axis=0, ddof=1) / np.sqrt(len(R)) if len(R) > 1 else np.zeros_like(mean)
-            ax.plot(steps / 1000, mean, color=style["color"], ls=style["ls"], lw=2,
-                    label=f'{style["label"]} (n={len(R)})')
-            ax.fill_between(steps / 1000, mean - se, mean + se, color=style["color"], alpha=0.15, lw=0)
-        ax.set_title(env, color=TEXT, fontsize=11)
+            ax.plot(steps / 1000, mean, color=st["color"], ls=st["ls"], lw=2, label=st["label"])
+            ax.fill_between(steps / 1000, mean - se, mean + se, color=st["color"], alpha=0.15, lw=0)
+        n = f"{min(n_seeds)}" if min(n_seeds) == max(n_seeds) else f"{min(n_seeds)}-{max(n_seeds)}"
+        ax.set_title(f"{env} (n={n} seeds)", color=TEXT, fontsize=11)
         ax.set_xlabel("environment steps (thousands)", color=TEXT)
         ax.grid(True, color=GRID, lw=0.8)
         ax.set_axisbelow(True)
@@ -123,10 +111,17 @@ def plot(runs, out):
             ax.spines[side].set_color(GRID)
         ax.tick_params(colors=TEXT, labelsize=9)
     axes[0][0].set_ylabel("test return (steps at goal)", color=TEXT)
-    handles, labels = axes[0][0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=min(4, len(labels)), frameon=False,
-               fontsize=9, bbox_to_anchor=(0.5, 1.06))
+    # Legend = every method in any panel, in the fixed order, placed above the panels so it
+    # never covers the titles (bbox_inches="tight" keeps it in the saved figure).
+    entries = {}
+    for ax in axes[0]:
+        for h, l in zip(*ax.get_legend_handles_labels()):
+            entries.setdefault(l, h)
+    labels = [style(m)["label"] for m in METHODS if style(m)["label"] in entries]
+    labels += [l for l in entries if l not in labels]
     fig.tight_layout()
+    fig.legend([entries[l] for l in labels], labels, loc="lower center", ncol=min(4, len(labels), 2 * len(envs)),
+               frameon=False, fontsize=9, bbox_to_anchor=(0.5, 1.0))
     for ext in ("png", "pdf"):
         fig.savefig(os.path.join(out, f"curves.{ext}"), dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -145,7 +140,7 @@ def write_tables(rows, out):
     lines = ["| Env | Method | Seeds | Env steps | Final return (± SE) | Seeds reaching goal | Median first-success step | Hours/run |",
              "|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        label = METHODS.get(r["method"], {}).get("label", r["method"])
+        label = style(r["method"])["label"]
         lines.append(f'| {r["env"]} | {label} | {r["n_seeds"]} | {r["env_steps"]:,} | '
                      f'{fmt(r["final_return_mean"])} ± {fmt(r["final_return_se"])} | '
                      f'{r["frac_seeds_reached_goal"]:.0%} | {fmt(r["first_success_step_median"], 0)} | '
@@ -160,11 +155,18 @@ def main():
     ap.add_argument("--tag", default="midpoint")
     ap.add_argument("--data_root", default="synther/REDQ/data")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--methods", default="", help="comma-separated subset of methods to plot (default: all)")
+    ap.add_argument("--envs", default="", help="comma-separated subset of envs to plot (default: all)")
     args = ap.parse_args()
     out = args.out or os.path.join("figures", args.tag)
     os.makedirs(out, exist_ok=True)
 
     runs = load_runs(args.data_root, args.tag)
+    keep_m = {m.strip() for m in args.methods.split(",") if m.strip()}
+    keep_e = {e.strip() for e in args.envs.split(",") if e.strip()}
+    runs = {e: {m: v for m, v in ms.items() if not keep_m or m in keep_m}
+            for e, ms in runs.items() if not keep_e or e in keep_e}
+    runs = {e: ms for e, ms in runs.items() if ms}
     if not runs:
         raise SystemExit(f"No runs with tag {args.tag!r} under {args.data_root}")
     plot(runs, out)

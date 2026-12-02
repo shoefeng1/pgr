@@ -61,6 +61,7 @@ MAZES = {
 }
 
 GOAL_RADIUS = 0.45      # PointMaze's success threshold
+GOAL_NOISE = 0.25       # PointMaze moves the goal by U(-0.25, 0.25) in x and y at each reset (position_noise_range)
 MAZE_SCALE = 1.0        # PointMaze default maze_size_scaling
 
 _ID = re.compile(r"^pointmaze-(?P<size>[a-z]+)(?P<dense>-dense)?(?P<rs>-rs)?$")
@@ -122,6 +123,33 @@ def goal_xy(maze_map, scale=MAZE_SCALE):
             if c == 'g':
                 return cell_to_xy(i, j, maze_map, scale)
     raise ValueError("map has no goal cell")
+
+
+def goal_distance_range(xy, maze_map, scale=MAZE_SCALE):
+    """Smallest and largest possible distance from each (x, y) to the goal.
+
+    The observation does not include the goal, and PointMaze places it uniformly in a square of
+    half-width GOAL_NOISE around the goal cell center, so a reward is only known up to this range.
+    """
+    d = np.abs(np.asarray(xy) - goal_xy(maze_map, scale))
+    half = GOAL_NOISE * scale
+    d_min = np.linalg.norm(np.maximum(d - half, 0.0), axis=1)
+    d_max = np.linalg.norm(d + half, axis=1)
+    return d_min, d_max
+
+
+def reward_possible(rew, next_xy, maze_map, dense=False, scale=MAZE_SCALE, dense_tol=0.1):
+    """Boolean array: True where the reward can occur at next_xy for SOME goal position.
+
+    Sparse: a reward > 0.5 needs the goal square within GOAL_RADIUS; a reward <= 0.5 needs part of
+    the goal square outside it. Dense (exp(-distance)): the reward must lie in the range the goal
+    square allows, within dense_tol.
+    """
+    rew = np.ravel(rew)
+    d_min, d_max = goal_distance_range(next_xy, maze_map, scale)
+    if dense:
+        return (rew >= np.exp(-d_max) - dense_tol) & (rew <= np.exp(-d_min) + dense_tol)
+    return np.where(rew > 0.5, d_min <= GOAL_RADIUS, d_max > GOAL_RADIUS)
 
 
 # ---------------------------------------------------------------- env construction

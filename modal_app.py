@@ -7,10 +7,13 @@ Output goes to the Modal Volume `pgr-runs`, in the layout that the analysis scri
     results/<tag>/<env>/<method>__s<seed>/samples_t*.npz       scripts/diagnose_samples.py --results_root
     logs/<tag>/<env>__<method>__s<seed>.log                    full console output
 
-One-time setup:
+One-time setup, with the project environment active (`conda activate pgr` or `.venv`):
 
-    uv pip install --python .venv/bin/python -e . modal
-    .venv/bin/modal setup
+    pip install -e . modal
+    modal setup          # opens a browser to link this machine to your Modal account
+
+The containers do not use your local environment: Modal builds its own image from
+requirements.txt and uploads the repo source at each launch.
 
 Check that the pipeline works (two short maze runs, about 15 minutes):
 
@@ -19,7 +22,7 @@ Check that the pipeline works (two short maze runs, about 15 minutes):
 Launch a sweep. All runs start in parallel; add `--detach` to keep them going after you
 close the terminal:
 
-    modal run --detach modal_app.py --envs pointmaze-umaze,pointmaze-medium \\
+    modal run --detach modal_app.py::main --envs pointmaze-umaze,pointmaze-medium \\
         --methods sac_utd10,synther,pgr_curiosity,pgr_rnd_xy,pgr_knn_xy --seeds 0,1,2 --tag relevance
 
 Download and plot (safe to repeat while runs are going):
@@ -57,6 +60,7 @@ FAST = "config/online/fast_experiment.gin"
 # The generative maze config uses UTD 10 and the DMC config uses UTD 20; compare against
 # the SAC baseline with the same UTD ratio.
 _XY = ["RNDRelevance.obs_dims = (0, 1)", "KNNNoveltyRelevance.obs_dims = (0, 1)"]
+_ORACLE = "redq_sac.sample_filter = 'maze_oracle'"
 METHODS = {
     "sac_utd1": ("sac", ["redq_sac.utd_ratio = 1"]),
     "sac_utd10": ("sac", ["redq_sac.utd_ratio = 10"]),
@@ -71,6 +75,10 @@ METHODS = {
     # Maze only: score the (x, y) position and ignore velocity.
     "pgr_rnd_xy": ("gen", ["redq_sac.relevance_type = 'rnd'"] + _XY),
     "pgr_knn_xy": ("gen", ["redq_sac.relevance_type = 'knn_novelty'"] + _XY),
+    # Maze only: drop generated transitions that cannot happen in the maze (oracle upper bound).
+    "synther_oraclefilter": ("gen", ["redq_sac.cfg_scale = 0.0", _ORACLE]),
+    "pgr_curiosity_oraclefilter": ("gen", ["redq_sac.relevance_type = 'curiosity'", _ORACLE]),
+    "pgr_rnd_xy_oraclefilter": ("gen", ["redq_sac.relevance_type = 'rnd'"] + _XY + [_ORACLE]),
 }
 
 # Default run length. Longer mazes need more steps; DMC falls back to the REDQ table (or 300).
@@ -127,6 +135,8 @@ def build_command(env, method, seed, paths, epochs=None, fast=False, extra=(), r
         raise ValueError(f"Unknown method {method!r}; choose from {sorted(METHODS)}")
     if method.endswith("_xy") and not _is_maze(env):
         raise ValueError(f"{method} scores obs dims (0, 1) as (x, y); it only makes sense for pointmaze-*")
+    if method.endswith("_oraclefilter") and not _is_maze(env):
+        raise ValueError(f"{method} filters with the maze map; it only makes sense for pointmaze-*")
     kind, bindings = METHODS[method]
     configs = [BASE_CONFIGS["maze" if _is_maze(env) else "dmc"][kind]] + ([FAST] if fast else [])
     epochs = epochs if epochs is not None else default_epochs(env)
@@ -186,9 +196,17 @@ def _launch(jobs):
     for job in jobs:  # fail fast on a typo before any container starts
         build_command(job[1], job[2], job[3], run_paths("", *job[:4]))
     print(f"Launching {len(jobs)} runs on {GPU}; output in volume pgr-runs under tag {jobs[0][0]!r}.")
-    for job, result in zip(jobs, train.starmap(jobs, return_exceptions=True)):
-        status = f"FAILED: {result}" if isinstance(result, Exception) else f"ok {result}"
-        print(f"{job[1]:>22} {job[2]:>20} seed {job[3]}: {status}")
+    # spawn() returns once Modal has queued the call server-side, so with `modal run --detach`
+    # every run continues (including ones still waiting for a GPU) after this laptop disconnects.
+    calls = [train.spawn(*job) for job in jobs]
+    print(f"All {len(calls)} runs are queued on Modal. With --detach it is now safe to close this "
+          "terminal; the per-run summary below is printed only while it stays open.", flush=True)
+    for job, call in zip(jobs, calls):
+        try:
+            status = f"ok {call.get()}"
+        except Exception as e:  # run failed, or container crashed / timed out
+            status = f"FAILED: {e}"
+        print(f"{job[1]:>22} {job[2]:>20} seed {job[3]}: {status}", flush=True)
 
 
 @app.local_entrypoint()

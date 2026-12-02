@@ -21,6 +21,7 @@ from synther.diffusion.utils import construct_diffusion_model
 from synther.device import get_device, set_device
 from synther.online.dmc_env import ClipToActionSpace, LegacyStepAPI, make_env
 from synther.online.redq_rlpd_agent import REDQRLPDCondAgent
+from synther.online.sample_filter import FILTERS, make_filter
 
 
 @gin.configurable
@@ -66,12 +67,15 @@ def redq_sac(
         cfg_scale=1.0,
         cond_hidden_size=128,
         relevance_type='curiosity',  # see synther/online/relevance.py for the full list
+        sample_filter='none',  # drop invalid synthetic transitions; see synther/online/sample_filter.py
         # following are bias evaluation related
         evaluate_bias=True,
         n_mc_eval=1000,
         n_mc_cutoff=350,
         reseed_each_epoch=True,
 ):
+    if sample_filter not in FILTERS:
+        raise ValueError(f"Unknown sample_filter {sample_filter!r}; choose from {FILTERS}")
     # cuda if available, else cpu (override with --device / SYNTHER_DEVICE, see synther/device.py)
     device = get_device()
     print(f"Training using device: {device}")
@@ -222,6 +226,25 @@ def redq_sac(
             generator = CondDiffusionGenerator(env=env, ema_model=diffusion_trainer.ema.ema_model, cond_distri=cond_distri)
             observations, actions, rewards, next_observations, terminals = generator.sample(num_samples=num_samples,
                                                                                             cfg_scale=cfg_scale)
+            raw_samples = (observations, actions, rewards, next_observations, terminals)
+            keep_filter = make_filter(sample_filter, env_name, agent.replay_buffer)
+            syn_keep = None
+            if keep_filter is not None:
+                # Drop invalid transitions, then top up with fresh samples so the synthetic
+                # buffer holds num_samples for every method (at most 3 extra generation rounds).
+                syn_keep, filter_stats = keep_filter(*raw_samples)
+                print(f'Sample filter {sample_filter}: kept {syn_keep.mean():.1%} of {len(syn_keep)} '
+                      + ' '.join(f'{k}={v:.2f}%' for k, v in filter_stats.items()))
+                kept = [x[syn_keep] for x in raw_samples]
+                for _ in range(3):
+                    if len(kept[0]) >= num_samples:
+                        break
+                    extra = generator.sample(num_samples=num_samples, cfg_scale=cfg_scale)
+                    extra_keep, _ = keep_filter(*extra)
+                    kept = [np.concatenate([k, x[extra_keep]]) for k, x in zip(kept, extra)]
+                observations, actions, rewards, next_observations, terminals = [k[:num_samples] for k in kept]
+                if len(observations) < num_samples:
+                    print(f'Sample filter: only {len(observations)} valid samples after top-up.')
 
             if dump_samples:
                 # Snapshot of synthetic vs. real data for offline diagnostics (scripts/diagnose_samples.py).
@@ -231,7 +254,11 @@ def redq_sac(
                 np.savez_compressed(
                     dump_path,
                     env_name=env_name, t=t + 1, cfg_scale=cfg_scale, cond_top_frac=cond_top_frac,
-                    syn_obs=observations, syn_act=actions, syn_rew=rewards, syn_next_obs=next_observations,
+                    # The first generation round before filtering, so generator quality stays
+                    # comparable across methods; syn_keep marks what the filter kept.
+                    syn_obs=raw_samples[0], syn_act=raw_samples[1], syn_rew=raw_samples[2],
+                    syn_next_obs=raw_samples[3], sample_filter=sample_filter,
+                    **({} if syn_keep is None else dict(syn_keep=syn_keep)),
                     real_obs=agent.replay_buffer.obs1_buf[:n_real], real_act=agent.replay_buffer.acts_buf[:n_real],
                     real_rew=agent.replay_buffer.rews_buf[:n_real],
                     real_next_obs=agent.replay_buffer.obs2_buf[:n_real],
@@ -240,7 +267,7 @@ def redq_sac(
                 )
                 print(f'Saved diagnostic samples to {dump_path}')
 
-            print(f'Adding {num_samples} samples to replay buffer.')
+            print(f'Adding {len(observations)} samples to replay buffer.')
             for o, a, r, o2, term in zip(observations, actions, rewards, next_observations, terminals):
                 agent.diffusion_buffer.store(o, a, r, o2, term)
 

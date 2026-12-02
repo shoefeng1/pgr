@@ -7,7 +7,7 @@ This repository implements Prioritized Generative Replay (PGR) for continuous-co
 Run the headless CPU smoke test from the repository root with the project environment active.
 
 ```sh
-source .venv/bin/activate
+source .venv/bin/activate   # or: conda activate pgr
 MUJOCO_GL=disable bash scripts/smoke_test.sh --device cpu
 ```
 
@@ -19,14 +19,14 @@ For a fresh checkout, create the environment with `uv venv --python 3.11`, then 
 
 | Where to look | What it controls |
 | --- | --- |
-| [Training entry point](synther/online/online_cond.py) | The `redq_sac` loop collects real transitions, updates the agent, retrains the diffusion model at intervals, and adds generated transitions to replay. |
+| [Training entry point](synther/online/online_cond.py) | The `redq_sac` loop collects real transitions, updates the agent, retrains the diffusion model at intervals, and adds generated transitions to replay. Set `redq_sac.sample_filter` to drop invalid generated transitions first. See the [sample filters](synther/online/sample_filter.py). |
 | [Environment adapter](synther/online/dmc_env.py) | `make_env` resolves `pointmaze-*` mazes and DeepMind Control Suite tasks, and falls back to Gymnasium. `LegacyStepAPI` adapts the step and reset interfaces for the training loop. |
 | [Maze environments](synther/online/maze_env.py) | `pointmaze-<umaze\|medium\|large>[-dense][-rs]` gives a PointMaze with a fixed goal. The observation is `[x, y, vx, vy]`. See [MIDPOINT.md](MIDPOINT.md) for the maze experiments and analysis scripts. |
 | [Online agent](synther/online/redq_rlpd_agent.py) | `REDQRLPDCondAgent` updates the policy, critics, and curiosity network. It mixes real and synthetic samples for training. |
 | [Curiosity network](synther/online/conditional_nets.py) | `Curiosity.compute_reward` scores each transition by the error in predicting the next state's features. For TD-error, return, RND, k-nearest-neighbor novelty, and critic-disagreement scores, see the [other relevance functions](synther/online/relevance.py). Set `redq_sac.relevance_type` to select one. |
 | [Diffusion trainer](synther/diffusion/elucidated_diffusion.py) and [generator](synther/diffusion/diffusion_generator.py) | `CondDistri` scores real replay data. `REDQCondTrainer` trains the diffusion model on transitions paired with scores. `CondDiffusionGenerator` uses high-scoring conditions to sample synthetic transitions. |
 | [Experiment configs](config/online/) | `sac.gin` configures the soft actor-critic baseline. `sac_cond_synther_dmc.gin` includes it and sets the diffusion schedule, replay mix, and guidance parameters. |
-| [Modal launcher](modal_app.py) | `modal run modal_app.py` runs one GPU container for each environment, method, and seed. Each container runs `online_cond.py` and writes to the `pgr-runs` Volume in the layout that `scripts/plot_midpoint.py` and `scripts/diagnose_samples.py` read. The `METHODS` table maps each method name to its gin bindings. |
+| [Modal launcher](modal_app.py) | `modal run modal_app.py::main` runs one GPU container for each environment, method, and seed. Each container runs `online_cond.py` and writes to the `pgr-runs` Volume in the layout that `scripts/plot_midpoint.py` and `scripts/diagnose_samples.py` read. The `METHODS` table maps each method name to its gin bindings. |
 | [Vendored REDQ](synther/REDQ/) | Supplies the base agent, replay buffer, network components, and logging. The root [package configuration](pyproject.toml) installs it as `redq` and reads dependencies from [requirements.txt](requirements.txt). |
 
 ## Decisions that affect experiments

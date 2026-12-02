@@ -14,8 +14,9 @@ Metrics (synthetic transitions unless noted; obs = [x, y, vx, vy]):
   teleport_pct      % of synthetic transitions whose |Δxy| exceeds the largest |Δxy| seen in real data.
   syn_reward_pct    % of synthetic transitions with reward > 0.5 (sparse goal reward).
   real_reward_pct   the same on the real buffer, for comparison.
-  false_reward_pct  % of synthetic transitions with reward > 0.5 whose next state is NOT within the goal
-                    radius (0.45), i.e. a hallucinated goal reward. Real data has ~0 here by definition.
+  false_reward_pct  % of synthetic transitions with reward > 0.5 that no goal position can produce: the
+                    next state is farther than 0.45 from every point of the goal's noise square
+                    (PointMaze moves the goal by up to 0.25 in x and y each episode). Real data has 0.
   syn_cell_cov      fraction of the maze's free cells that synthetic next states land in.
   real_cell_cov     the same for the real buffer.
 Only the sparse mazes have a meaningful reward metric; for -dense envs the reward columns are left blank.
@@ -36,16 +37,9 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from synther.online.maze_env import GOAL_RADIUS, MAZES, goal_xy, in_wall, parse_name, wall_mask, xy_to_cell  # noqa: E402
+from synther.online.maze_env import GOAL_RADIUS, MAZES, goal_xy, in_wall, parse_name, reward_possible, wall_mask, xy_to_cell  # noqa: E402
 
-METHOD_LABELS = {
-    "synther": "SynthER (unguided)", "pgr_curiosity": "PGR (curiosity)",
-    "pgr_return": "PGR (return)", "pgr_td_error": "PGR (TD error)",
-    "pgr_q_disagreement": "PGR (Q disagreement)", "pgr_rnd": "PGR (RND)", "pgr_rnd_xy": "PGR (RND, x-y)",
-    "pgr_knn": "PGR (kNN novelty)", "pgr_knn_xy": "PGR (kNN novelty, x-y)",
-}
-METHOD_COLORS = {"synther": "#1baf7a", "pgr_curiosity": "#eda100"}
-METHOD_LS = {"synther": "-.", "pgr_curiosity": ":"}
+from method_styles import METHODS, ordered, style  # noqa: E402  (scripts/ is on sys.path when run as a script)
 BLUES = LinearSegmentedColormap.from_list(
     "blues", ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"])
 TEXT, GRID, WALL = "#3b3b38", "#e4e3de", "#8a8983"
@@ -79,7 +73,6 @@ def free_cell_coverage(xy, maze_map):
 def metrics(d, env):
     size, dense = parse_name(env)
     maze = MAZES[size]["map"]
-    g = goal_xy(maze)
 
     s, s2 = d["syn_obs"], d["syn_next_obs"]
     r = np.ravel(d["syn_rew"])
@@ -101,12 +94,11 @@ def metrics(d, env):
     if dense:
         row.update(syn_reward_pct=np.nan, real_reward_pct=np.nan, false_reward_pct=np.nan)
     else:
-        at_goal = np.linalg.norm(s2[:, :2] - g, axis=1) <= GOAL_RADIUS
         rewarded = r > 0.5
         row.update(
             syn_reward_pct=100 * rewarded.mean(),
             real_reward_pct=100 * (rr > 0.5).mean(),
-            false_reward_pct=100 * (rewarded & ~at_goal).mean(),
+            false_reward_pct=100 * (rewarded & ~reward_possible(r, s2[:, :2], maze)).mean(),
         )
     return row
 
@@ -156,7 +148,7 @@ def coverage_figure(env, dumps, out):
             H = np.where(H > 0, np.log1p(H), np.nan)
             ax.pcolormesh(bins[0], bins[1], H.T, cmap=BLUES, zorder=1)
             draw_maze(ax, maze)
-            ax.set_title(f"{METHOD_LABELS.get(method, method)}\n{title}, t={info['t']:,}", fontsize=9, color=TEXT)
+            ax.set_title(f"{style(method)['label']}\n{title}, t={info['t']:,}", fontsize=9, color=TEXT)
         ax = ax_row[2]
         rel = np.ravel(d["real_relevance"])
         order = np.argsort(rel)
@@ -183,12 +175,12 @@ def over_time_figure(rows, out):
             for r in rows:
                 if r["env"] == env and not np.isnan(r[key]):
                     by_method[r["method"]][r["t"]].append(r[key])
-            for method, series in by_method.items():
+            for method in ordered(by_method):
+                series, st = by_method[method], style(method)
                 ts = sorted(series)
                 mean = np.array([np.mean(series[t]) for t in ts])
                 ax.plot(np.array(ts) / 1000, mean, marker="o", ms=5, lw=2,
-                        color=METHOD_COLORS.get(method, TEXT), ls=METHOD_LS.get(method, "-"),
-                        label=METHOD_LABELS.get(method, method))
+                        color=st["color"], ls=st["ls"], label=st["label"])
             ax.set_title(env, fontsize=10, color=TEXT)
             ax.set_xlabel("env steps at retrain (thousands)", color=TEXT)
             ax.set_ylabel(ylabel, color=TEXT, fontsize=9)
@@ -198,11 +190,17 @@ def over_time_figure(rows, out):
             for side in ("top", "right"):
                 ax.spines[side].set_visible(False)
             ax.tick_params(colors=TEXT, labelsize=8)
-    handles, labels = axes[0][0].get_legend_handles_labels()
-    if handles:
-        fig.legend(handles, labels, loc="upper center", ncol=len(labels), frameon=False, fontsize=9,
-                   bbox_to_anchor=(0.5, 1.04))
+    # Legend = every method in any panel, in the fixed order, above the panels.
+    entries = {}
+    for ax in axes.ravel():
+        for h, l in zip(*ax.get_legend_handles_labels()):
+            entries.setdefault(l, h)
+    rank = {style(m)["label"]: i for i, m in enumerate(ordered(METHODS))}
+    labels = sorted(entries, key=lambda l: rank.get(l, len(rank)))
     fig.tight_layout()
+    if entries:
+        fig.legend([entries[l] for l in labels], labels, loc="lower center",
+                   ncol=min(3, len(entries)), frameon=False, fontsize=9, bbox_to_anchor=(0.5, 1.0))
     fig.savefig(os.path.join(out, "diagnostics_over_time.png"), dpi=200, bbox_inches="tight")
     plt.close(fig)
 
@@ -247,7 +245,7 @@ def main():
              "|---|---|---|---|---|---|---|---|---|---|---|"]
     for (env, method, t), rs in sorted(agg.items()):
         vals = [np.mean([r[c] for r in rs]) for c in cols]
-        lines.append(f"| {env} | {METHOD_LABELS.get(method, method)} | {t:,} | {len(rs)} | " +
+        lines.append(f"| {env} | {style(method)['label']} | {t:,} | {len(rs)} | " +
                      " | ".join(f(v) for v in vals) + " |")
     with open(os.path.join(out, "diagnostics.md"), "w") as fh:
         fh.write("\n".join(lines) + "\n")

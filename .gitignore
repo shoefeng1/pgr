@@ -176,3 +176,6 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Modal Volume downloads (modal volume get pgr-runs / modal_out)
+/modal_out/
